@@ -31,10 +31,6 @@ PAGES = (
     ("Protocol Helpers API", "api/protocol/index.html"),
 )
 
-LAB_PAGES = (
-    ("Laboratory Walkthrough", "lab-walkthrough/index.html"),
-)
-
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -47,7 +43,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--profile",
-        choices=("guide", "lab"),
+        choices=("guide",),
         default="guide",
     )
     return parser.parse_args()
@@ -305,14 +301,9 @@ def main() -> None:
         raise SystemExit(
             f"{args.site_dir} does not exist; run 'mkdocs build --strict' first."
         )
-    if args.profile == "lab":
-        pages = LAB_PAGES
-        title = "Laboratory Walkthrough"
-        default_output = Path("site/lab-walkthrough.pdf")
-    else:
-        pages = PAGES
-        title = None
-        default_output = Path("site/cloud-file-service.pdf")
+    pages = PAGES
+    title = None
+    default_output = Path("site/cloud-file-service.pdf")
     output = args.output if args.output is not None else default_output
     browser = find_browser()
     mermaid_cli = find_mermaid_cli()

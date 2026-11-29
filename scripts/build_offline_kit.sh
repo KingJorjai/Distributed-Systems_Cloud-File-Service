@@ -25,9 +25,6 @@ cp -a "$ROOT/packaging/." "$KIT/packaging/"
 if [[ -f "$ROOT/site/cloud-file-service.pdf" ]]; then
     cp "$ROOT/site/cloud-file-service.pdf" "$KIT/docs/installation.pdf"
 fi
-if [[ -f "$ROOT/site/lab-walkthrough.pdf" ]]; then
-    cp "$ROOT/site/lab-walkthrough.pdf" "$KIT/docs/lab-walkthrough.pdf"
-fi
 
 cat > "$KIT/README.txt" <<'README_EOF'
 Cloud File Service - offline kit for Linux x64

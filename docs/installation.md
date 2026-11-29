@@ -79,6 +79,8 @@ cd ~/CloudFS
 
 The ZIP creates a `CloudFS/` folder. Work from inside it.
 
+![Extracted kit](assets/lab/01-extract.png)
+
 ## A.2 First run (once)
 
 ```sh
@@ -89,6 +91,8 @@ The ZIP creates a `CloudFS/` folder. Work from inside it.
 a private CA and a server certificate for this machine, and prints the
 administrator credentials. Save the password; it is not stored in plain text
 afterwards.
+
+![First run setup](assets/lab/02-setup.png)
 
 ## A.3 Start the server
 
@@ -101,6 +105,8 @@ Expected output:
 ```text
 TLS server 0.12.0 listening on port 50012 (role primary).
 ```
+
+![Server started](assets/lab/03-server-start.png)
 
 Keep that terminal open; the server runs in the foreground.
 
@@ -115,12 +121,16 @@ In a second terminal:
 The GUI opens. Log in as `sar` with the password printed by `setup`, or
 register a new account if registration is enabled.
 
+![Client login](assets/lab/04-client-login.png)
+
 ## A.5 Open the admin panel
 
 Open `https://localhost:50080/` in a browser. Your browser warns about the
 private CA; accept the warning or import `certs/ca.crt` once. Log in as
 `sar`. You can create users, share folders and inspect the (single-node)
 cluster.
+
+![Admin panel](assets/lab/05-admin-panel.png)
 
 ## A.6 Verify
 
@@ -129,6 +139,8 @@ cluster.
 ```
 
 Expected: `PRIM: OK127.0.0.1:50012` and `Panel: HTTP 303 See Other`.
+
+![Status check](assets/lab/06-status.png)
 
 ## A.7 Stop
 
@@ -535,6 +547,8 @@ cd ~/CloudFS
 each with its own `config.toml`, `certs/` and `data/`, plus a shared CA and
 admin password. It prints the administrator credentials; save them.
 
+![Cluster setup](assets/lab/07-cluster-setup.png)
+
 ## C.3 Copy each node to its machine
 
 Copy `cluster/server1` to `server1`, `cluster/server2` to `server2` and
@@ -575,6 +589,10 @@ TLS server 0.12.0 listening on port 50012 (role secondary).
 TLS server 0.12.0 listening on port 50012 (role secondary).
 ```
 
+![Server 1 startup](assets/lab/08-server1.png)
+![Server 2 startup](assets/lab/09-server2.png)
+![Server 3 startup](assets/lab/10-server3.png)
+
 ## C.5 Client configuration
 
 On each client machine, extract the kit and create `config/client.toml`:
@@ -593,6 +611,8 @@ peers = "192.168.1.101:50012,192.168.1.102:50012,192.168.1.103:50012"
 Copy `certs/ca.crt` from any node into the client's `certs/` folder, or use
 the one shipped with the kit after regenerating it for your addresses.
 
+![Client configuration](assets/lab/11-client-config.png)
+
 ## C.6 Start the clients
 
 ```sh
@@ -602,6 +622,8 @@ cd ~/CloudFS
 
 Log in as `alice` or `bob` (create them from the admin panel first) or
 register a new account.
+
+![Client login](assets/lab/12-client-connect.png)
 
 ## C.7 Verification
 
@@ -621,6 +643,8 @@ Expected: `OK192.168.1.101:50012`.
 
 Admin panel: open `https://192.168.1.101:50080/` in a browser.
 
+![Verification](assets/lab/14-verificacion.png)
+
 ## C.8 Failover test
 
 1. Stop the primary (`Ctrl+C` in its terminal on `server1`).
@@ -628,6 +652,8 @@ Admin panel: open `https://192.168.1.101:50080/` in a browser.
 3. Run `./cloudfs status` (or `PRIM`); it returns a different node.
 4. Upload a file from a client.
 5. Restart `server1`; it rejoins as a follower.
+
+![Failover](assets/lab/13-failover.png)
 
 ## C.9 Stop everything
 
