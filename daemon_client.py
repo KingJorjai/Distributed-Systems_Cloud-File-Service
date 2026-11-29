@@ -11,7 +11,7 @@ from ipc import IpcClient, ipc_address, ipc_key
 
 
 def state_directory(config_path=None):
-    config = load_config(config_path).client
+    config = load_config(config_path, kind="client").client
     return Path(config.state_dir or default_state_dir())
 
 

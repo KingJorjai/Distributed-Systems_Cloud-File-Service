@@ -72,7 +72,7 @@ class GuiController:
         )
 
     def save_settings(self, **values):
-        current = load_config(self.config_path).client
+        current = load_config(self.config_path, kind="client").client
         updated = ClientConfig(
             server=values.get("server", current.server),
             port=int(values.get("port", current.port)),

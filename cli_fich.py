@@ -191,7 +191,7 @@ def _run_command(client, command):
 
 
 def _foreground(config_path):
-    config = load_config(config_path).client
+    config = load_config(config_path, kind="client").client
     session = ClientSession(config)
     while True:
         username = input("Username: ")

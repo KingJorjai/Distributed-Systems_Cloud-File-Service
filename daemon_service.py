@@ -20,7 +20,7 @@ class DaemonService:
 
     def __init__(self, config_path=None):
         self.config_path = Path(config_path or default_config_path())
-        self.config = load_config(self.config_path).client
+        self.config = load_config(self.config_path, kind="client").client
         self.state_dir = Path(self.config.state_dir or default_state_dir())
         self.state_dir.mkdir(parents=True, exist_ok=True)
         self.lock = InstanceLock(self.state_dir / "daemon.lock")
@@ -172,7 +172,7 @@ class DaemonService:
         return {"changed": True}
 
     def reload(self):
-        self.config = load_config(self.config_path).client
+        self.config = load_config(self.config_path, kind="client").client
         if self.worker is not None:
             self._stop_worker()
             self.worker = self._make_worker()

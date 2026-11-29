@@ -226,18 +226,12 @@ def _write_cluster(root: Path, hosts: list[str], args) -> str:
         for name in ("ca.crt", "server.crt", "server.key"):
             (cert_dir / name).write_bytes((shared_cert_dir / name).read_bytes())
 
-        peers = ",".join(
-            "server{}@{}:6001{}".format(j, h, j) if False else
-            "server{}@{}:{}".format(j, h, 60010 + j)
-            for j, h in enumerate(hosts, start=1)
-            if j != index
-        )
-        # replication peers use the replication port (60010 + node index)
+        # Multi-machine deployment: every node uses the same ports.
         peer_list = []
         for j, h in enumerate(hosts, start=1):
             if j == index:
                 continue
-            peer_list.append("server{}@{}:{}".format(j, h, 60010 + j))
+            peer_list.append("server{}@{}:60012".format(j, h))
         peers = ",".join(peer_list)
 
         client_addresses = ",".join(
@@ -260,7 +254,7 @@ def _write_cluster(root: Path, hosts: list[str], args) -> str:
             peers=peers,
             primary="",
             replication_host="0.0.0.0",
-            replication_port=60010 + index,
+            replication_port=60012,
             cluster_token=secrets.token_urlsafe(24),
             admin_enabled=True,
             admin_host="0.0.0.0",
