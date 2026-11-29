@@ -42,6 +42,9 @@ COMPONENTS = {
             "server_runtime",
             "version",
             "app_logging",
+            "tkinter",
+            "_tkinter",
+            "branding",
         ],
         "exclude_modules": ["PIL", "pystray", "tray"],
     },
@@ -89,7 +92,9 @@ def build_bundle(component: str, output_directory: Path, archive_format: str) ->
     dist_directory.mkdir(parents=True, exist_ok=True)
 
     extra_binaries = []
-    if settings.get("windowed") and sys.platform.startswith("linux"):
+    if sys.platform.startswith("linux") and (
+        settings.get("windowed") or "gui_fich" in settings.get("hidden_imports", [])
+    ):
         lib_directory = Path(sys.base_prefix) / "lib"
         for pattern in ("libtcl*.so*", "libtk*.so*"):
             for library in sorted(lib_directory.glob(pattern)):
