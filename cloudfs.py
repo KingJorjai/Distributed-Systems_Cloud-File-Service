@@ -63,6 +63,11 @@ def main(argv=None):
     if command in {"-h", "--help"}:
         print("Usage: cloudfs {setup|server|client|status} [options]")
         return 0
+    if command == "--version":
+        from version import __version__
+
+        print("cloudfs {}".format(__version__))
+        return 0
 
     # Backwards compatibility: treat unknown first token as client args.
     _chdir_to_exe()
