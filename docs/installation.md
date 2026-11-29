@@ -126,9 +126,17 @@ register a new account if registration is enabled.
 ## A.5 Open the admin panel
 
 Open `https://localhost:50080/` in a browser. Your browser warns about the
-private CA; accept the warning or import `certs/ca.crt` once. Log in as
-`sar`. You can create users, share folders and inspect the (single-node)
-cluster.
+private CA. Two options:
+
+- **Accept the warning once:** Advanced → Proceed to localhost.
+- **Import the CA (recommended):** in Firefox, go to Settings → Privacy &
+  Security → Certificates → View Certificates → Authorities → Import, select
+  `certs/ca.crt`, check "Trust this CA to identify websites" and confirm.
+  Chrome/Chromium: Settings → Privacy and security → Security → Manage
+  certificates → Authorities → Import.
+
+Log in as `sar`. You can create users, share folders and inspect the
+(single-node) cluster.
 
 ![Admin panel](assets/lab/05-admin-panel.png)
 
@@ -641,7 +649,9 @@ printf 'PRIM\r\n' | openssl s_client -quiet -connect 192.168.1.101:50012 -CAfile
 
 Expected: `OK192.168.1.101:50012`.
 
-Admin panel: open `https://192.168.1.101:50080/` in a browser.
+Admin panel: open `https://192.168.1.101:50080/` in a browser. The browser
+warns about the private CA. Import `certs/ca.crt` (see Path A, section A.5)
+or accept the warning once.
 
 ![Verification](assets/lab/14-verificacion.png)
 
@@ -654,6 +664,19 @@ Admin panel: open `https://192.168.1.101:50080/` in a browser.
 5. Restart `server1`; it rejoins as a follower.
 
 ![Failover](assets/lab/13-failover.png)
+
+## C.7b What a successful setup looks like
+
+When everything works, you should see:
+
+- `./cloudfs status` on any node returns `PRIM: OK192.168.1.101:50012` and
+  `Panel: HTTP 303 See Other`.
+- The admin panel at `https://192.168.1.101:50080/` shows all three nodes as
+  healthy, with `server1` as primary.
+- A file created in `client_files/` on one client appears under
+  `data/<username>/` on the server and propagates to other clients that share
+  it.
+- The client GUI shows a green "Synchronized" status.
 
 ## C.9 Stop everything
 
