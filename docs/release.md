@@ -32,6 +32,7 @@ The project uses Semantic Versioning with a deliberate `0.x.y` phase.
 | `v0.11.1` | M8 delivery fixes |
 | `v0.11.2` | CI stability fixes |
 | `v0.11.3` | Docker image fixes |
+| `v0.11.4` | Self-contained setup, unified guide, offline kit fixes |
 
 `v1.0.0` will be created only after the final manual GUI/tray validation and
 the final report review.

@@ -3,7 +3,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STAGE="${TMPDIR:-/tmp}/cloudfs-kit-stage"
-OUT="${1:-$ROOT/demo/CloudFS-Offline-0.12.0-linux-x64.zip}"
+VERSION="$(python3 -c 'import sys; sys.path.insert(0, "'"$ROOT"'"); import version; print(version.__version__)')"
+OUT="${1:-$ROOT/demo/CloudFS-Offline-${VERSION}-linux-x64.zip}"
 
 rm -rf "$STAGE"
 mkdir -p "$STAGE/CloudFS"
