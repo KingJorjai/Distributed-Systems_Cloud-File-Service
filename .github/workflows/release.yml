@@ -55,10 +55,6 @@ jobs:
       - name: Install release tooling
         run: python -m pip install -r requirements.txt -r requirements-release.txt
 
-      - name: Install Tk for the GUI bundle
-        if: matrix.component == 'client-gui'
-        run: python -m pip install ...
-
       - name: Build self-contained bundle
         shell: bash
         run: >
