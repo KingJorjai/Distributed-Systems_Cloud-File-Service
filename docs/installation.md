@@ -17,7 +17,7 @@ Read Path A first: it explains the concepts that Path C relies on.
 
 ## What you receive
 
-- `CloudFS-Offline-0.11.4-linux-x64.zip` - the offline kit: the single
+- `CloudFS-Offline-0.11.5-linux-x64.zip` - the offline kit: the single
   `cloudfs` executable (server, client, setup and status), the packaging
   tools and this guide. Used by both paths.
 
@@ -66,7 +66,7 @@ This path uses the offline kit. No root access, no systemd, no Internet.
 ## A.1 Extract
 
 ```sh
-unzip CloudFS-Offline-0.11.4-linux-x64.zip -d ~
+unzip CloudFS-Offline-0.11.5-linux-x64.zip -d ~
 cd ~/CloudFS
 ```
 
@@ -96,7 +96,7 @@ afterwards.
 Expected output:
 
 ```text
-TLS server 0.11.4 listening on port 50012 (role primary).
+TLS server 0.11.5 listening on port 50012 (role primary).
 ```
 
 ![Server started](assets/lab/03-server-start.png)
@@ -168,7 +168,7 @@ use any node as a seed.
 ## C.2 Generate the cluster bundle (once, on any machine)
 
 ```sh
-unzip CloudFS-Offline-0.11.4-linux-x64.zip -d ~
+unzip CloudFS-Offline-0.11.5-linux-x64.zip -d ~
 cd ~/CloudFS
 ./cloudfs setup --cluster 192.168.1.101,192.168.1.102,192.168.1.103
 ```
@@ -214,9 +214,9 @@ cd ~/CloudFS
 Expected output:
 
 ```text
-TLS server 0.11.4 listening on port 50012 (role primary).
-TLS server 0.11.4 listening on port 50012 (role secondary).
-TLS server 0.11.4 listening on port 50012 (role secondary).
+TLS server 0.11.5 listening on port 50012 (role primary).
+TLS server 0.11.5 listening on port 50012 (role secondary).
+TLS server 0.11.5 listening on port 50012 (role secondary).
 ```
 
 ![Server 1 startup](assets/lab/08-server1.png)
@@ -411,4 +411,4 @@ The administrator password is not stored on disk; keep it safe.
 - Python 3.10 is end-of-life. This guide targets the Ubuntu 22.04
   demonstration environment.
 - The admin panel is HTTPS-only and uses the same server certificate.
-- Versioning is `0.11.4`; this is not a 1.0 release.
+- Versioning is `0.11.5`; this is not a 1.0 release.

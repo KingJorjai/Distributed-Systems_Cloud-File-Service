@@ -4,7 +4,7 @@ The project uses Semantic Versioning with a deliberate `0.x.y` phase.
 
 ## Rules
 
-- `MAJOR.MINOR.PATCH` is the Git tag format: `v0.11.4`.
+- `MAJOR.MINOR.PATCH` is the Git tag format: `v0.11.5`.
 - `MINOR` increments for each completed milestone or grouped feature set.
 - `PATCH` increments for fixes and maintenance without a milestone.
 - `1.0.0` is reserved for the final validated delivery. It is not used while
@@ -33,6 +33,7 @@ The project uses Semantic Versioning with a deliberate `0.x.y` phase.
 | `v0.11.2` | CI stability fixes |
 | `v0.11.3` | Docker image fixes |
 | `v0.11.4` | Self-contained setup, unified guide, offline kit fixes |
+| `v0.11.5` | Linux builds on Ubuntu 22.04 (glibc 2.35) so bundles run on lab machines |
 
 `v1.0.0` will be created only after the final manual GUI/tray validation and
 the final report review.
@@ -49,7 +50,7 @@ mkdocs build --strict
 Publish only the current tag:
 
 ```sh
-git push origin v0.11.4
+git push origin v0.11.5
 ```
 
 Do not use `git push --tags` with the historical milestone tags. The release

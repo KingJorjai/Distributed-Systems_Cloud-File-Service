@@ -12,6 +12,9 @@ from version import __version__
 
 
 def main():
+    if "--version" in sys.argv[1:]:
+        print("cloud-file-server {}".format(__version__))
+        return 0
     if getattr(sys, "frozen", False):
         os.chdir(Path(sys.executable).resolve().parent)
     configure("server")

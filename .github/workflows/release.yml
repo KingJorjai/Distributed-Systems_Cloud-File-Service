@@ -22,38 +22,13 @@ env:
   RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
 
 jobs:
-  build:
-    name: Build ${{ matrix.component }} (${{ matrix.platform }})
-    runs-on: ${{ matrix.runner }}
+  build-windows:
+    name: Build ${{ matrix.component }} (windows-x64)
+    runs-on: windows-latest
     strategy:
       fail-fast: true
       matrix:
-        include:
-          - component: server
-            platform: windows-x64
-            runner: windows-latest
-            archive-format: zip
-          - component: client
-            platform: windows-x64
-            runner: windows-latest
-            archive-format: zip
-          - component: client-gui
-            platform: windows-x64
-            runner: windows-latest
-            archive-format: zip
-          - component: server
-            platform: linux-x64
-            runner: ubuntu-latest
-            archive-format: gztar
-          - component: client
-            platform: linux-x64
-            runner: ubuntu-latest
-            archive-format: gztar
-          - component: client-gui
-            platform: linux-x64
-            runner: ubuntu-latest
-            archive-format: gztar
-
+        component: [server, client, client-gui]
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -81,34 +56,114 @@ jobs:
         run: python -m pip install -r requirements.txt -r requirements-release.txt
 
       - name: Install Tk for the GUI bundle
-        if: runner.os == 'Linux' && matrix.component == 'client-gui'
-        run: sudo apt-get update && sudo apt-get install --yes python3-tk
+        if: matrix.component == 'client-gui'
+        run: python -m pip install ...
 
       - name: Build self-contained bundle
         shell: bash
         run: >
           python scripts/build_release_bundle.py
           ${{ matrix.component }}
-          --output release/${{ matrix.component }}-${{ matrix.platform }}
-          --archive-format ${{ matrix.archive-format }}
+          --output release/${{ matrix.component }}-windows-x64
+          --archive-format zip
 
       - name: Rename release asset
         shell: bash
         run: |
           mkdir -p release-assets
-          if [ "${{ matrix.archive-format }}" = "zip" ]; then
-            extension=zip
-          else
-            extension=tar.gz
-          fi
-          source="release/${{ matrix.component }}-${{ matrix.platform }}/cloud-file-${{ matrix.component }}.${extension}"
-          target="release-assets/cloud-file-service-${{ matrix.component }}-${{ matrix.platform }}-${RELEASE_TAG}-build.${GITHUB_RUN_NUMBER}.${extension}"
+          source="release/${{ matrix.component }}-windows-x64/cloud-file-${{ matrix.component }}.zip"
+          target="release-assets/cloud-file-service-${{ matrix.component }}-windows-x64-${RELEASE_TAG}-build.${GITHUB_RUN_NUMBER}.zip"
           cp "$source" "$target"
 
       - name: Upload bundle
         uses: actions/upload-artifact@v4
         with:
-          name: bundle-${{ matrix.component }}-${{ matrix.platform }}
+          name: bundle-${{ matrix.component }}-windows-x64
+          path: release-assets/*
+          if-no-files-found: error
+
+  build-linux:
+    name: Build ${{ matrix.component }} (linux-x64)
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04
+    strategy:
+      fail-fast: true
+      matrix:
+        component: [server, client, client-gui]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y python3 python3-pip python3-tk python3-dev build-essential
+
+      - name: Verify tag matches version.py
+        run: |
+          python3 - <<'PY'
+          import os, sys, version
+          expected = "v" + version.__version__
+          actual = os.environ["RELEASE_TAG"]
+          print("tag:", actual, "version.py:", expected)
+          if actual != expected:
+              sys.exit("Tag and version.py do not match")
+          PY
+
+      - name: Install release tooling
+        run: python3 -m pip install -r requirements.txt -r requirements-release.txt
+
+      - name: Build self-contained bundle
+        run: >
+          python3 scripts/build_release_bundle.py
+          ${{ matrix.component }}
+          --output release/${{ matrix.component }}-linux-x64
+          --archive-format gztar
+
+      - name: GLIBC guard
+        run: |
+          for f in release/${{ matrix.component }}-linux-x64/cloud-file-${{ matrix.component }}/_internal/*.so* release/${{ matrix.component }}-linux-x64/cloud-file-${{ matrix.component }}/${{ matrix.component }}; do
+            [ -f "$f" ] || continue
+            max=$(objdump -T "$f" 2>/dev/null | grep -oE 'GLIBC_[0-9.]+' | sort -V | tail -1)
+            [ -z "$max" ] && continue
+            ver="${max#GLIBC_}"
+            if ! python3 -c "import sys; sys.exit(0 if tuple(map(int,'$ver'.split('.'))) <= (2,35) else 1)"; then
+              echo "ERROR: $f requires $max (> GLIBC_2.35)"; exit 1
+            fi
+          done
+          echo "GLIBC guard passed"
+
+      - name: Verify dynamic linkage
+        run: |
+          for bin in release/${{ matrix.component }}-linux-x64/cloud-file-${{ matrix.component }}; do
+            [ -f "$bin" ] || continue
+            echo "== $bin"
+            if ldd "$bin" | grep -q "not found"; then
+              ldd "$bin" | grep "not found"; exit 1
+            fi
+          done
+          echo "Dynamic linkage OK"
+
+      - name: Smoke test on ubuntu 22.04
+        run: |
+          for bin in release/${{ matrix.component }}-linux-x64/cloud-file-${{ matrix.component }}; do
+            [ -f "$bin" ] || continue
+            "$bin" --version
+          done
+
+      - name: Rename release asset
+        run: |
+          mkdir -p release-assets
+          source="release/${{ matrix.component }}-linux-x64/cloud-file-${{ matrix.component }}.tar.gz"
+          target="release-assets/cloud-file-service-${{ matrix.component }}-linux-x64-${RELEASE_TAG}-build.${GITHUB_RUN_NUMBER}.tar.gz"
+          cp "$source" "$target"
+
+      - name: Upload bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle-${{ matrix.component }}-linux-x64
           path: release-assets/*
           if-no-files-found: error
 
@@ -138,18 +193,32 @@ jobs:
               sys.exit("Tag and version.py do not match")
           PY
 
-      - name: Install release and documentation tooling
-        run: python -m pip install -r requirements.txt -r requirements-release.txt -r requirements-dev.txt
-
-      - name: Build unified cloudfs bundle
+      - name: Build unified cloudfs bundle (in ubuntu:22.04)
         run: |
-          python scripts/build_release_bundle.py cloudfs --output release/cloudfs --archive-format zip
+          docker run --rm -v "$PWD:/src" -w /src ubuntu:22.04 bash -lc '
+            set -e
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y -qq python3 python3-pip python3-tk python3-dev build-essential
+            python3 -m pip install -r requirements.txt -r requirements-release.txt
+            python3 scripts/build_release_bundle.py cloudfs --output release/cloudfs --archive-format zip
+            for f in release/cloudfs/dist/cloudfs/_internal/*.so* release/cloudfs/dist/cloudfs/cloudfs; do
+              [ -f "$f" ] || continue
+              max=$(objdump -T "$f" 2>/dev/null | grep -oE "GLIBC_[0-9.]+" | sort -V | tail -1)
+              [ -z "$max" ] && continue
+              ver="${max#GLIBC_}"
+              python3 -c "import sys; sys.exit(0 if tuple(map(int,\"$ver\".split(\".\"))) <= (2,35) else 1)" || { echo "ERROR: $f requires $max"; exit 1; }
+            done
+            echo "GLIBC guard passed"
+          '
           mkdir -p demo/bundles
           rm -rf demo/bundles/cloudfs
           cp -a release/cloudfs/dist/cloudfs demo/bundles/cloudfs
 
-      - name: Install PDF browser
-        run: sudo apt-get update && sudo apt-get install --yes chromium
+      - name: Install documentation tooling
+        run: |
+          python -m pip install -r requirements-dev.txt
+          sudo apt-get update && sudo apt-get install --yes chromium
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -167,6 +236,23 @@ jobs:
       - name: Build offline kit
         run: bash scripts/build_offline_kit.sh
 
+      - name: Smoke test the kit (ubuntu:22.04)
+        run: |
+          docker run --rm -v "$PWD/demo:/demo:ro" ubuntu:22.04 bash -lc '
+            set -e
+            apt-get update -qq && apt-get install -y -qq unzip
+            cd /tmp && rm -rf kitsmoke && mkdir kitsmoke && cd kitsmoke
+            unzip -q /demo/CloudFS-Offline-*-linux-x64.zip
+            cd CloudFS
+            ./cloudfs setup --host 127.0.0.1 --yes
+            ./cloudfs server > /tmp/ksrv.log 2>&1 &
+            SRV=$!
+            sleep 4
+            cat /tmp/ksrv.log
+            ./cloudfs status
+            kill $SRV 2>/dev/null
+          '
+
       - name: Upload offline kit
         uses: actions/upload-artifact@v4
         with:
@@ -176,7 +262,7 @@ jobs:
 
   publish:
     name: Publish GitHub Release
-    needs: [build, kit]
+    needs: [build-windows, build-linux, kit]
     runs-on: ubuntu-latest
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
