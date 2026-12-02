@@ -4,7 +4,7 @@ The project uses Semantic Versioning with a deliberate `0.x.y` phase.
 
 ## Rules
 
-- `MAJOR.MINOR.PATCH` is the Git tag format: `v0.11.3`.
+- `MAJOR.MINOR.PATCH` is the Git tag format: `v0.11.4`.
 - `MINOR` increments for each completed milestone or grouped feature set.
 - `PATCH` increments for fixes and maintenance without a milestone.
 - `1.0.0` is reserved for the final validated delivery. It is not used while
@@ -49,8 +49,12 @@ mkdocs build --strict
 Publish only the current tag:
 
 ```sh
-git push origin v0.11.3
+git push origin v0.11.4
 ```
 
 Do not use `git push --tags` with the historical milestone tags. The release
 workflow also checks that the pushed tag matches `version.py`.
+
+Each release publishes the six role bundles, the Compose package, the offline
+kit (`CloudFS-Offline-<version>-linux-x64.zip`) and `SHA256SUMS`. The kit is
+built in CI from the same source as the bundles.
