@@ -67,8 +67,7 @@ def main():
     all_errors = []
     for d in args.dirs:
         if not d.is_dir():
-            print("ERROR: not a directory: {}".format(d), file=sys.stderr)
-            all_errors.append(str(d))
+            # Silently skip non-directories (e.g. .spec or .tar.gz from globs).
             continue
         errs = _check_dir(d, args.max)
         if errs:
