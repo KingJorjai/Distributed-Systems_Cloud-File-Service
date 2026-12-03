@@ -236,7 +236,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD/demo:/demo:ro" ubuntu:22.04 bash -lc '
             set -e
-            apt-get update -qq && apt-get install -y -qq unzip
+            apt-get update -qq && apt-get install -y -qq unzip openssl
             cd /tmp && rm -rf kitsmoke && mkdir kitsmoke && cd kitsmoke
             unzip -q /demo/CloudFS-Offline-*-linux-x64.zip
             cd CloudFS
