@@ -79,13 +79,9 @@ jobs:
           if-no-files-found: error
 
   build-linux:
-    name: Build ${{ matrix.component }} (linux-x64)
+    name: Build Linux bundles (ubuntu 22.04)
     runs-on: ubuntu-latest
     container: ubuntu:22.04
-    strategy:
-      fail-fast: true
-      matrix:
-        component: [server, client, client-gui]
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -94,6 +90,7 @@ jobs:
 
       - name: Install build dependencies
         run: |
+          export DEBIAN_FRONTEND=noninteractive
           apt-get update
           apt-get install -y python3 python3-pip python3-tk python3-dev build-essential
 
@@ -111,29 +108,30 @@ jobs:
       - name: Install release tooling
         run: python3 -m pip install -r requirements.txt -r requirements-release.txt
 
-      - name: Build self-contained bundle
-        run: >
-          python3 scripts/build_release_bundle.py
-          ${{ matrix.component }}
-          --output release/${{ matrix.component }}-linux-x64
-          --archive-format gztar
+      - name: Build all Linux bundles
+        run: |
+          set -e
+          for component in server client client-gui; do
+            python3 scripts/build_release_bundle.py "$component" --output "release/${component}-linux-x64" --archive-format gztar
+          done
 
       - name: GLIBC guard
         run: |
-          for f in release/${{ matrix.component }}-linux-x64/cloud-file-${{ matrix.component }}/_internal/*.so* release/${{ matrix.component }}-linux-x64/cloud-file-${{ matrix.component }}/${{ matrix.component }}; do
+          fail=0
+          for f in release/*/cloud-file-*/_internal/*.so* release/*/cloud-file-*/cloud-file-*; do
             [ -f "$f" ] || continue
             max=$(objdump -T "$f" 2>/dev/null | grep -oE 'GLIBC_[0-9.]+' | sort -V | tail -1)
             [ -z "$max" ] && continue
             ver="${max#GLIBC_}"
             if ! python3 -c "import sys; sys.exit(0 if tuple(map(int,'$ver'.split('.'))) <= (2,35) else 1)"; then
-              echo "ERROR: $f requires $max (> GLIBC_2.35)"; exit 1
+              echo "ERROR: $f requires $max (> GLIBC_2.35)"; fail=1
             fi
           done
-          echo "GLIBC guard passed"
+          [ $fail -eq 0 ] && echo "GLIBC guard passed"
 
       - name: Verify dynamic linkage
         run: |
-          for bin in release/${{ matrix.component }}-linux-x64/cloud-file-${{ matrix.component }}; do
+          for bin in release/*/cloud-file-*; do
             [ -f "$bin" ] || continue
             echo "== $bin"
             if ldd "$bin" | grep -q "not found"; then
@@ -144,22 +142,26 @@ jobs:
 
       - name: Smoke test on ubuntu 22.04
         run: |
-          for bin in release/${{ matrix.component }}-linux-x64/cloud-file-${{ matrix.component }}; do
+          for component in server client client-gui; do
+            bin="release/${component}-linux-x64/cloud-file-${component}"
             [ -f "$bin" ] || continue
+            echo "== $component"
             "$bin" --version
           done
 
-      - name: Rename release asset
+      - name: Rename release assets
         run: |
           mkdir -p release-assets
-          source="release/${{ matrix.component }}-linux-x64/cloud-file-${{ matrix.component }}.tar.gz"
-          target="release-assets/cloud-file-service-${{ matrix.component }}-linux-x64-${RELEASE_TAG}-build.${GITHUB_RUN_NUMBER}.tar.gz"
-          cp "$source" "$target"
+          for component in server client client-gui; do
+            source="release/${component}-linux-x64/cloud-file-${component}.tar.gz"
+            target="release-assets/cloud-file-service-${component}-linux-x64-${RELEASE_TAG}-build.${GITHUB_RUN_NUMBER}.tar.gz"
+            cp "$source" "$target"
+          done
 
-      - name: Upload bundle
+      - name: Upload bundles
         uses: actions/upload-artifact@v4
         with:
-          name: bundle-${{ matrix.component }}-linux-x64
+          name: bundle-linux-x64
           path: release-assets/*
           if-no-files-found: error
 
