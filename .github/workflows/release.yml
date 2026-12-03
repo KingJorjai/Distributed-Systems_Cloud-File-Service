@@ -116,18 +116,8 @@ jobs:
           done
 
       - name: GLIBC guard
-        run: |
-          fail=0
-          for f in release/*/cloud-file-*/_internal/*.so* release/*/cloud-file-*/cloud-file-*; do
-            [ -f "$f" ] || continue
-            max=$(objdump -T "$f" 2>/dev/null | grep -oE 'GLIBC_[0-9.]+' | sort -V | tail -1)
-            [ -z "$max" ] && continue
-            ver="${max#GLIBC_}"
-            if ! python3 -c "import sys; sys.exit(0 if tuple(map(int,'$ver'.split('.'))) <= (2,35) else 1)"; then
-              echo "ERROR: $f requires $max (> GLIBC_2.35)"; fail=1
-            fi
-          done
-          [ $fail -eq 0 ] && echo "GLIBC guard passed"
+        run: python3 scripts/check_glibc.py release/*/cloud-file-*
+
 
       - name: Verify dynamic linkage
         run: |
@@ -200,14 +190,7 @@ jobs:
             apt-get install -y -qq python3 python3-pip python3-tk python3-dev build-essential
             python3 -m pip install -r requirements.txt -r requirements-release.txt
             python3 scripts/build_release_bundle.py cloudfs --output release/cloudfs --archive-format zip
-            for f in release/cloudfs/dist/cloudfs/_internal/*.so* release/cloudfs/dist/cloudfs/cloudfs; do
-              [ -f "$f" ] || continue
-              max=$(objdump -T "$f" 2>/dev/null | grep -oE "GLIBC_[0-9.]+" | sort -V | tail -1)
-              [ -z "$max" ] && continue
-              ver="${max#GLIBC_}"
-              python3 -c "import sys; sys.exit(0 if tuple(map(int,\"$ver\".split(\".\"))) <= (2,35) else 1)" || { echo "ERROR: $f requires $max"; exit 1; }
-            done
-            echo "GLIBC guard passed"
+            python3 scripts/check_glibc.py release/cloudfs/dist/cloudfs
           '
           mkdir -p demo/bundles
           rm -rf demo/bundles/cloudfs

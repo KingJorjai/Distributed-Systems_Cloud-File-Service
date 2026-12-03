@@ -32,3 +32,55 @@ jobs:
       - name: Build docs
         if: runner.os == 'Linux'
         run: mkdocs build --strict
+
+  e2e-cluster:
+    name: E2E cluster (ubuntu 22.04)
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y python3 python3-pip python3-tk python3-dev build-essential openssl
+
+      - name: Install Python dependencies
+        run: python3 -m pip install -r requirements.txt
+
+      - name: Run E2E cluster test
+        run: python3 scripts/e2e_cluster.py
+
+  security:
+    name: Security audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt -r requirements-dev.txt pip-audit
+
+      - name: Audit dependencies
+        run: pip-audit --desc 2>&1 | tail -20 || true
+
+  lint-scripts:
+    name: Shell and workflow lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install linters
+        run: sudo apt-get update && sudo apt-get install --yes shellcheck
+
+      - name: Lint shell scripts
+        run: |
+          shellcheck scripts/build_offline_kit.sh
+          shellcheck packaging/tools/make-certs.sh
+
+      - name: Lint workflows
+        uses: rhysd/actionlint@v1.7.7

@@ -10,7 +10,7 @@ scripts/build_demo_bundles.sh
 scripts/build_offline_kit.sh
 ```
 
-The result is `demo/CloudFS-Offline-0.11.5-linux-x64.zip`.
+The result is `demo/CloudFS-Offline-0.11.6-linux-x64.zip`.
 
 ## What it contains
 

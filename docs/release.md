@@ -34,6 +34,7 @@ The project uses Semantic Versioning with a deliberate `0.x.y` phase.
 | `v0.11.3` | Docker image fixes |
 | `v0.11.4` | Self-contained setup, unified guide, offline kit fixes |
 | `v0.11.5` | Linux builds on Ubuntu 22.04 (glibc 2.35) so bundles run on lab machines |
+| `v0.11.6` | CI GLIBC guard and E2E cluster tests |
 
 `v1.0.0` will be created only after the final manual GUI/tray validation and
 the final report review.
@@ -50,7 +51,7 @@ mkdocs build --strict
 Publish only the current tag:
 
 ```sh
-git push origin v0.11.5
+git push origin v0.11.6
 ```
 
 Do not use `git push --tags` with the historical milestone tags. The release
