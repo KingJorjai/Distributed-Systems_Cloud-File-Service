@@ -305,5 +305,39 @@ class ProtocolIntegrationTests(RuntimeTestCase):
                 store.close()
 
 
+class PeerStatusTests(unittest.TestCase):
+    def make_runtime(self, directory, peers):
+        store = FileStore(Path(directory) / "files")
+        self.addCleanup(store.close)
+        config = ServerConfig(
+            host="127.0.0.1",
+            port=0,
+            replication_port=0,
+            files_path=str(Path(directory) / "files"),
+            peers=peers,
+        )
+        runtime = ServerRuntime(config, store)
+        self.addCleanup(runtime.log.close)
+        return runtime
+
+    def test_peer_status_is_reported_before_any_contact(self):
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = self.make_runtime(directory, "server2@127.0.0.1:1")
+
+            status = runtime.admin_status()
+
+            self.assertEqual(
+                status["peer_status"],
+                "server2@127.0.0.1:1: not checked yet",
+            )
+
+    def test_peer_status_omitted_without_peers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = self.make_runtime(directory, "")
+
+            self.assertEqual(runtime.peer_status_text(), "")
+            self.assertNotIn("peer_status", runtime.admin_status())
+
+
 if __name__ == "__main__":
     unittest.main()

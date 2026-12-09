@@ -17,7 +17,7 @@ flowchart LR
 ## Requirements
 
 - Docker Engine with Compose v2.
-- A free host port, `50012` by default.
+- Free host ports `50012` (client) and `50080`-`50082` (admin panels) by default.
 
 ## Create TLS certificates
 
@@ -48,9 +48,11 @@ cp .env.example .env
 sed -i "s/^DOCKER_UID=.*/DOCKER_UID=$(id -u)/; s/^DOCKER_GID=.*/DOCKER_GID=$(id -g)/" .env
 ```
 
-Set a non-empty `CLUSTER_TOKEN` shared by all three servers. Set
-`APP_PASSWORD_SAR` and `APP_PASSWORD_SZA` if authenticated bootstrap accounts
-are required. `.env` is local configuration and must not be committed.
+Set a non-empty `CLUSTER_TOKEN` shared by all three servers (the default
+`change-me` in `.env.example` counts as set, but replace it with your own
+value). Set `APP_PASSWORD_SAR` and `APP_PASSWORD_SZA` (both are required; empty
+values create no admin account and leave the panel unreachable). `.env` is local
+configuration and must not be committed.
 
 ## Build the images
 
@@ -82,11 +84,11 @@ docker compose -f compose.yaml -f compose.registry.yaml up -d server1 server2 se
 docker compose -f compose.yaml -f compose.registry.yaml run --rm client
 ```
 
-Version tags such as `v0.11.3` are also published when pushed to GitHub.
+Version tags such as `v0.11.6` are also published when pushed to GitHub.
 
 ## Downloadable standalone bundles
 
-Pushing a tag such as `v0.11.3` also creates a GitHub Release with independent
+Pushing a tag such as `v0.11.6` also creates a GitHub Release with independent
 server and client bundles for Windows x64 and Linux x64. Each bundle contains
 the application executable, its Python runtime and dependencies,
 `config.toml.example`, a short README, and an empty data directory.
@@ -97,16 +99,19 @@ component, extract it, configure the environment variables or TOML file, and
 run the executable from the extracted directory:
 
 ```text
-cloud-file-service-server-windows-x64-v0.11.3-build.<run>.zip
-cloud-file-service-client-windows-x64-v0.11.3-build.<run>.zip
-cloud-file-service-server-linux-x64-v0.11.3-build.<run>.tar.gz
-cloud-file-service-client-linux-x64-v0.11.3-build.<run>.tar.gz
+cloud-file-service-server-windows-x64-v0.11.6-build.<run>.zip
+cloud-file-service-client-windows-x64-v0.11.6-build.<run>.zip
+cloud-file-service-client-gui-windows-x64-v0.11.6-build.<run>.zip
+cloud-file-service-server-linux-x64-v0.11.6-build.<run>.tar.gz
+cloud-file-service-client-linux-x64-v0.11.6-build.<run>.tar.gz
+cloud-file-service-client-gui-linux-x64-v0.11.6-build.<run>.tar.gz
 ```
 
-The release also contains `SHA256SUMS` and a Compose package. Verify the
-checksum before extracting an asset. Standalone bundles are built with
-PyInstaller in folder mode; they are intentionally not a single executable so
-that configuration, documentation, and data directories remain visible.
+The release also contains `SHA256SUMS`, a Compose package, and the offline kit
+(`CloudFS-Offline-<version>-linux-x64.zip`). Verify the checksum before
+extracting an asset. Standalone bundles are built with PyInstaller in folder
+mode; they are intentionally not a single executable so that configuration,
+documentation, and data directories remain visible.
 
 ## Start the cluster
 
@@ -124,10 +129,13 @@ the internal client port. The replication port is fixed to `60012` in
 
 Each server has its own volume: `files/server1`, `files/server2`, and
 `files/server3`. The primary replicates mutations to the secondaries and waits
-for a 2/3 quorum before confirming them. `server2` and `server3` list all peers
+for a majority (floor(N/2)+1) before confirming them. `server2` and `server3` list all peers
 so they can elect a new primary if `server1` stops.
 
 ## Start the client
+
+The client container starts an interactive CLI (it no longer takes positional
+arguments); authenticate at the prompt:
 
 Run the client interactively from a second terminal:
 

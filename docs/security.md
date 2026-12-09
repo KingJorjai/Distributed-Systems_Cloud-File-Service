@@ -38,6 +38,7 @@ The admin panel is HTTPS-only and disabled by default. It uses the same server
 certificate, session cookies with `HttpOnly`/`SameSite=Strict`/`Secure`, CSRF
 tokens for every state-changing form, and an admin-only role check. Bind it to
 `127.0.0.1` unless you have an external reverse proxy or a trusted network.
+(The offline kit and the Compose demo bind to `0.0.0.0` for LAN access.)
 There is no login rate limiting yet.
 
 ## Passwords
@@ -56,7 +57,6 @@ There is no login rate limiting yet.
   deliberate LAN-demo constraint and must not be exposed to the Internet.
 - Files and SQLite metadata are stored in plaintext. The project provides TLS
   in transit, but no at-rest encryption.
-
 - No TLS certificate rotation or automatic renewal is built in; use a reverse
   proxy or renew the mounted certificate.
 - No rate limiting or account lockout yet.

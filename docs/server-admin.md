@@ -1,7 +1,7 @@
 # Server Administration
 
-The server exposes an HTTPS administration panel. It is disabled by default and
-must be enabled explicitly:
+The server exposes an HTTPS administration panel. It is disabled by default when
+running from source; the offline kit enables it on `0.0.0.0` during `setup`:
 
 ```sh
 export SERVER_ADMIN_ENABLED=true
@@ -42,7 +42,7 @@ closes their notification subscription and rejects subsequent client commands.
 ## Replication and secondaries
 
 Every node can serve the read-only status page. Mutations are sent through
-`ServerRuntime.commit_operation`, so they require the primary and a 2/3 quorum.
+`ServerRuntime.commit_operation`, so they require the primary and a majority (floor(N/2)+1).
 On a secondary, actions redirect to the primary admin URL configured through
 `SERVER_ADMIN_ADDRESSES`:
 
@@ -63,9 +63,10 @@ read-only unless they become primary.
 docker compose up -d server1 server2 server3
 ```
 
-Set `APP_PASSWORD_SAR` and `APP_PASSWORD_SZA` in `.env`, then log in with `sar`
-or `sza`. `ALLOW_ADMIN_FAILOVER=1` enables the demo step-down button; set it to
-`0` outside the demonstration.
+Set `APP_PASSWORD_SAR` and `APP_PASSWORD_SZA` in `.env` (both are **required**:
+with empty values no admin account is created and the panel is unreachable);
+then log in with `sar` or `sza`. `ALLOW_ADMIN_FAILOVER=1` enables the demo
+step-down button; set it to `0` outside the demonstration.
 
 ## Security notes
 

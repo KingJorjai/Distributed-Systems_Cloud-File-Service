@@ -116,7 +116,6 @@ services:
       dockerfile: docker/client.Dockerfile
     image: "${IMAGE_PREFIX:-ghcr.io/kingjorjai/distributed-systems-cloud-file-service}-client:${IMAGE_TAG:-latest}"
     user: "${DOCKER_UID:-1000}:${DOCKER_GID:-1000}"
-    command: ["server1", "${SERVER_INTERNAL_PORT:-50012}", "/data"]
     depends_on:
       server1:
         condition: service_started

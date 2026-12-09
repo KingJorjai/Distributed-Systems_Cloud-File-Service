@@ -206,16 +206,33 @@ def _write_cluster(root: Path, hosts: list[str], args) -> str:
     admin_user = args.admin_user
     admin_password = _admin_password(args.admin_password)
 
+    # A cluster whose nodes all run on this machine uses distinct ports.
+    local = getattr(args, "local", False) or all(
+        h in ("localhost", "127.0.0.1") for h in hosts
+    )
+    if local:
+        # Use the loopback IP (not the "localhost" name) so replication and
+        # client connections do not resolve to IPv6 while servers listen on IPv4.
+        node_hosts = ["127.0.0.1" for _ in hosts]
+    else:
+        node_hosts = list(hosts)
+
     # One CA and one server certificate shared by every node.
     shared_cert_dir = cluster_dir / "shared-certs"
-    generate_certificates(shared_cert_dir, hosts + ["localhost", "127.0.0.1"])
+    cert_hosts = []
+    for host in node_hosts + ["localhost", "127.0.0.1"]:
+        if host not in cert_hosts:
+            cert_hosts.append(host)
+    generate_certificates(shared_cert_dir, cert_hosts)
     try:
         (shared_cert_dir / "ca.key").unlink()
     except FileNotFoundError:
         pass
 
+    cluster_token = secrets.token_urlsafe(24)
+
     node_dirs = []
-    for index, host in enumerate(hosts, start=1):
+    for index, host in enumerate(node_hosts, start=1):
         node_id = "server{}".format(index)
         node_dir = cluster_dir / node_id
         cert_dir = node_dir / "certs"
@@ -226,24 +243,61 @@ def _write_cluster(root: Path, hosts: list[str], args) -> str:
         for name in ("ca.crt", "server.crt", "server.key"):
             (cert_dir / name).write_bytes((shared_cert_dir / name).read_bytes())
 
-        # Multi-machine deployment: every node uses the same ports.
+        if local:
+            client_port = args.port + (index - 1)
+            replication_port = args.replication_port + (index - 1)
+            admin_port = args.admin_port + (index - 1)
+        else:
+            # Every machine runs only its own node, so all nodes can share the
+            # same ports. Honour the port options instead of hard-coding them:
+            # a lab network may block the default replication port and the
+            # operator must be able to move it.
+            client_port = args.port
+            replication_port = args.replication_port
+            admin_port = args.admin_port
+
+        # Peer addresses use each node's replication endpoint.
         peer_list = []
-        for j, h in enumerate(hosts, start=1):
+        for j, h in enumerate(node_hosts, start=1):
             if j == index:
                 continue
-            peer_list.append("server{}@{}:60012".format(j, h))
+            peer_replication_port = (
+                args.replication_port + (j - 1) if local else args.replication_port
+            )
+            peer_list.append(
+                "server{}@{}:{}".format(j, h, peer_replication_port)
+            )
         peers = ",".join(peer_list)
 
         client_addresses = ",".join(
-            "server{}@{}:50012".format(j, h) for j, h in enumerate(hosts, start=1)
+            "server{}@{}:{}".format(
+                j,
+                h,
+                (args.port + (j - 1)) if local else args.port,
+            )
+            for j, h in enumerate(node_hosts, start=1)
         )
         admin_addresses = ",".join(
-            "server{}@{}:50080".format(j, h) for j, h in enumerate(hosts, start=1)
+            "server{}@{}:{}".format(
+                j,
+                h,
+                (args.admin_port + (j - 1)) if local else args.admin_port,
+            )
+            for j, h in enumerate(node_hosts, start=1)
+        )
+
+        # Secondaries point at the primary's replication endpoint.
+        primary = (
+            ""
+            if index == 1
+            else "server1@{}:{}".format(
+                node_hosts[0], args.replication_port
+            )
         )
 
         server_config = ServerConfig(
             host="0.0.0.0",
-            port=50012,
+            port=client_port,
             files_path="data",
             tls_cert_file="certs/server.crt",
             tls_key_file="certs/server.key",
@@ -252,13 +306,13 @@ def _write_cluster(root: Path, hosts: list[str], args) -> str:
             server_id=node_id,
             role="primary" if index == 1 else "secondary",
             peers=peers,
-            primary="",
+            primary=primary,
             replication_host="0.0.0.0",
-            replication_port=60012,
-            cluster_token=secrets.token_urlsafe(24),
+            replication_port=replication_port,
+            cluster_token=cluster_token,
             admin_enabled=True,
             admin_host="0.0.0.0",
-            admin_port=50080,
+            admin_port=admin_port,
             admin_addresses=admin_addresses,
             allow_admin_failover=True,
             admin_session_timeout=3600.0,
@@ -280,21 +334,30 @@ def _write_cluster(root: Path, hosts: list[str], args) -> str:
             store.set_password(admin_user, admin_password)
         store.close()
 
-        node_dirs.append((index, host, node_dir))
+        node_dirs.append((index, host, node_dir, client_port, admin_port))
 
     # Shared client config at the root.
     cert_root = root / "certs"
     cert_root.mkdir(parents=True, exist_ok=True)
     for name in ("ca.crt",):
         (cert_root / name).write_bytes((shared_cert_dir / name).read_bytes())
+    if local:
+        client_port0 = args.port
+        peer_list_client = ",".join(
+            "localhost:{}".format(args.port + (j - 1))
+            for j in range(1, len(node_hosts) + 1)
+        )
+    else:
+        client_port0 = args.port
+        peer_list_client = ",".join("{}:{}".format(h, args.port) for h in hosts)
     client_config = ClientConfig(
-        server=hosts[0],
-        port=50012,
+        server="127.0.0.1" if local else hosts[0],
+        port=client_port0,
         local_path=str(root / "client_files"),
         tls_ca_file=str(cert_root / "ca.crt"),
         tls_server_name="",
         state_dir=str(root / "state"),
-        peers=",".join("{}:50012".format(h) for h in hosts),
+        peers=peer_list_client,
     )
     config_dir = root / "config"
     config_dir.mkdir(parents=True, exist_ok=True)
@@ -309,20 +372,48 @@ def _write_cluster(root: Path, hosts: list[str], args) -> str:
         "Admin user: {}".format(admin_user),
         "Admin password: {}".format(admin_password),
         "",
-        "Copy each node directory to its machine and run the server:",
-        "",
     ]
-    for index, host, node_dir in node_dirs:
-        lines.append("  node {} -> {}:".format(index, host))
-        lines.append("    scp -r {} user@{}:~/cloudfs/".format(node_dir.name, host))
-        lines.append("    ssh user@{} 'cd ~/cloudfs/{} && ../cloudfs server --config config.toml'".format(
-            host, node_dir.name))
+    if local:
+        lines.append("All nodes run on this machine; each uses its own ports.")
         lines.append("")
-    lines.append("Or copy the whole cluster/ folder to every machine and run only its node.")
-    lines.append("")
-    lines.append("Client (any machine):")
-    lines.append("  ./cloudfs client")
-    lines.append("  Panel: https://{}:50080/".format(hosts[0]))
+        lines.append("Start each node in a separate terminal:")
+        lines.append("")
+        for index, host, node_dir, client_port, admin_port in node_dirs:
+            lines.append("  node {} (client {}, admin {}):".format(
+                index, client_port, admin_port))
+            lines.append("    cd {} && ../cloudfs server --config config.toml".format(
+                node_dir.relative_to(root)))
+            lines.append("")
+        lines.append("Client (this machine):")
+        lines.append("  ./cloudfs client")
+        lines.append("  Panel: https://localhost:{}/".format(args.admin_port))
+    else:
+        lines.append("Every node uses client port {}, replication port {} and admin port {}.".format(
+            args.port, args.replication_port, args.admin_port))
+        lines.append("")
+        lines.append("Open those three TCP ports on every machine before starting the")
+        lines.append("servers (for example with ufw):")
+        lines.append("")
+        lines.append("  sudo ufw allow {}/tcp".format(args.port))
+        lines.append("  sudo ufw allow {}/tcp".format(args.replication_port))
+        lines.append("  sudo ufw allow {}/tcp".format(args.admin_port))
+        lines.append("")
+        lines.append("Copy each node directory to its machine and run the server:")
+        lines.append("")
+        for index, host, node_dir, client_port, admin_port in node_dirs:
+            lines.append("  node {} -> {}:".format(index, host))
+            lines.append("    scp -r {} user@{}:~/cloudfs/".format(
+                node_dir.name, host))
+            lines.append(
+                "    ssh user@{} 'cd ~/cloudfs/{} && ../cloudfs server --config config.toml'".format(
+                    host, node_dir.name))
+            lines.append("")
+        lines.append("Or copy the whole cluster/ folder to every machine and run only its node:")
+        lines.append("  ./cloudfs server --config cluster/serverN/config.toml")
+        lines.append("")
+        lines.append("Client (any machine):")
+        lines.append("  ./cloudfs client")
+        lines.append("  Panel: https://{}:{}/".format(hosts[0], args.admin_port))
     readme.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     # Clean up shared cert staging? Keep it; it is small.
@@ -338,6 +429,8 @@ def main(argv=None) -> int:
     parser.add_argument("--root", default=".", help="Target directory (default: current).")
     parser.add_argument("--cluster", default=None,
                         help="Comma-separated list of node IPs/hostnames for a replicated cluster.")
+    parser.add_argument("--local", action="store_true", dest="local",
+                        help="Run every cluster node on this machine using distinct ports.")
     parser.add_argument("--host", action="append", default=None,
                         help="Address (IP or hostname) to include as a certificate SAN. Repeatable.")
     parser.add_argument("--port", type=int, default=50012, help="Client port (default 50012).")
@@ -364,8 +457,26 @@ def main(argv=None) -> int:
         print("Admin user:     {}".format(admin_user))
         print("Admin password: {}".format(admin_password))
         print("")
-        print("Copy each cluster/serverN directory to its machine and run:")
-        print("  ./cloudfs server --config config.toml")
+        if getattr(args, "local", False) or all(
+            h in ("localhost", "127.0.0.1") for h in hosts
+        ):
+            print("Start each node in a separate terminal:")
+            print("  ./cloudfs server --config cluster/server1/config.toml")
+            print("  ./cloudfs server --config cluster/server2/config.toml")
+            print("  ./cloudfs server --config cluster/server3/config.toml")
+        else:
+            print("Every machine runs its own node and uses these TCP ports:")
+            print("  client {}  replication {}  admin {}".format(
+                args.port, args.replication_port, args.admin_port))
+            print("Open them on every machine (ufw, firewalld or the lab firewall).")
+            print("")
+            print("Copy each cluster/serverN directory next to the cloudfs binary and run:")
+            print("  ./cloudfs server --config serverN/config.toml")
+            print("Or keep the whole cluster/ folder on every machine and run:")
+            print("  ./cloudfs server --config cluster/serverN/config.toml")
+            print("")
+            print("Check replication reachability from each node:")
+            print("  ./cloudfs status --config cluster/serverN/config.toml")
         return 0
 
     hosts = args.host or []

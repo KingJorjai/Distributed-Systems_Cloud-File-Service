@@ -5,12 +5,14 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import posixpath
 import re
 import shutil
 import subprocess
 import tempfile
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 MERMAID_RENDERER = Path(__file__).with_name("render_mermaid.mjs")
 
@@ -100,6 +102,52 @@ def prepare_article(article: str) -> str:
     )
 
 
+def rebase_relative_url(url: str, base_dir: str) -> str:
+    """Resolve a relative MkDocs URL against a page's site-relative directory."""
+    url = url.strip()
+    if (
+        not url
+        or url.startswith("#")
+        or url.startswith("data:")
+        or url.startswith("mailto:")
+        or url.startswith("javascript:")
+        or url.startswith("//")
+    ):
+        return url
+    if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", url):
+        return url
+
+    parts = urlsplit(url)
+    path = parts.path
+    if not path:
+        return url
+    if path.startswith("/"):
+        path = path.lstrip("/")
+
+    joined = posixpath.normpath(posixpath.join(base_dir, path))
+    if joined in ("", ".") or joined.startswith(".."):
+        return url
+    return urlunsplit(("", "", joined, parts.query, parts.fragment))
+
+
+def rebase_relative_urls(html_text: str, base_dir: str) -> str:
+    """Rewrite relative asset URLs so pages can be merged into one document."""
+
+    def replace(match: re.Match[str]) -> str:
+        prefix = match.group("prefix")
+        quote = match.group("quote")
+        url = match.group("url")
+        return f'{prefix}{quote}{rebase_relative_url(url, base_dir)}{quote}'
+
+    for attribute in ("src", "href"):
+        html_text = re.sub(
+            rf'(?P<prefix>\b{attribute}\s*=\s*)(?P<quote>["\'])(?P<url>.*?)(?P=quote)',
+            replace,
+            html_text,
+        )
+    return html_text
+
+
 def find_mermaid_cli() -> str:
     command = shutil.which("node")
     if command is None:
@@ -167,8 +215,12 @@ def build_document(
     for section_number, (label, relative_page) in enumerate(pages, start=1):
         page_path = site_dir / relative_page
         page_id = f"section-{section_number}"
+        page_dir = Path(relative_page).parent.as_posix()
+        if page_dir in ("", "."):
+            page_dir = ""
+        article = rebase_relative_urls(article_from_page(page_path), page_dir)
         article = render_mermaid_diagrams(
-            prepare_article(article_from_page(page_path)),
+            prepare_article(article),
             mermaid_cli,
             browser,
         )

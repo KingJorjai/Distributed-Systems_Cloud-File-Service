@@ -4,7 +4,7 @@ The project uses Semantic Versioning with a deliberate `0.x.y` phase.
 
 ## Rules
 
-- `MAJOR.MINOR.PATCH` is the Git tag format: `v0.11.5`.
+- `MAJOR.MINOR.PATCH` is the Git tag format: `v0.11.6`.
 - `MINOR` increments for each completed milestone or grouped feature set.
 - `PATCH` increments for fixes and maintenance without a milestone.
 - `1.0.0` is reserved for the final validated delivery. It is not used while
@@ -12,9 +12,10 @@ The project uses Semantic Versioning with a deliberate `0.x.y` phase.
 - A hyphen denotes a pre-release (`v0.12.0-rc.1`), not a build number.
 - Build metadata stays outside the Git tag. Release artifacts append
   `-build.<run>`; strict SemVer build metadata would be `+build.<run>`.
-- Older milestone tags (`v0.3.0`–`v0.10.0`) are local only. Published releases
-  start at `v0.11.0`; push release tags explicitly, because `git push --tags`
-  would trigger the release workflow for every old commit.
+- Older milestone tags (`v0.3.0`–`v0.10.0`) are local only. GitHub also
+  publishes `v0.2.0` and `v0.2.1`; the current line starts at `v0.11.0`.
+  Push release tags explicitly, because `git push --tags` would trigger the
+  release workflow for every old commit.
 
 ## Milestone tags
 
@@ -57,6 +58,6 @@ git push origin v0.11.6
 Do not use `git push --tags` with the historical milestone tags. The release
 workflow also checks that the pushed tag matches `version.py`.
 
-Each release publishes the six role bundles, the Compose package, the offline
-kit (`CloudFS-Offline-<version>-linux-x64.zip`) and `SHA256SUMS`. The kit is
-built in CI from the same source as the bundles.
+Each release publishes six role bundles per build, the Compose package, the
+offline kit (`CloudFS-Offline-<version>-linux-x64.zip`) and `SHA256SUMS`. The
+kit is built in CI from the same source as the bundles.

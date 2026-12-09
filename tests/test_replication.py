@@ -230,8 +230,9 @@ class ReplicationServerTests(unittest.TestCase):
         self.assertEqual(self.store.stat("alice", "a.txt").rev, 1)
 
     def test_replication_rejects_unknown_token(self):
-        with self.assertRaises(ReplicationError):
+        with self.assertRaises(ReplicationError) as captured:
             self.peer(token="wrong")
+        self.assertIn("cluster_token_mismatch", str(captured.exception))
 
     def test_replication_rejects_plaintext(self):
         raw = socket.create_connection(

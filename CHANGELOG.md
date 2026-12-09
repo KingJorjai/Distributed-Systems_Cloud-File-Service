@@ -10,6 +10,37 @@ All notable changes are recorded here. The project uses `MAJOR.MINOR.PATCH`:
 Build metadata is kept outside Git tags, for example
 `cloud-file-service-...-v0.11.3-build.42.zip`.
 
+## [Unreleased]
+
+- Cluster setup now writes one shared `cluster_token` to every node. The
+  released 0.11.6/0.12.0 kits generated a different token per node, so all
+  replication handshakes were rejected: every node stayed `candidate`, the term
+  kept increasing, no primary existed, and the admin panel could not create
+  users ("requires the primary, but its URL is unknown").
+- `cloudfs status` checks each replication peer, prints a token fingerprint for
+  comparison across machines, and fails with an actionable message when no
+  configuration is found.
+- Replication logs the unreachable peer and reports `cluster_token_mismatch`;
+  the admin panel shows a `peer_status` row.
+- Three-machine clusters honour `--port`, `--replication-port` and
+  `--admin-port`; setup prints the required ports and startup commands.
+- Documentation: corrected cluster paths, required firewall ports and a
+  no-primary troubleshooting procedure.
+
+## [0.11.6] - 2026-12-04
+
+- CI GLIBC guard and E2E cluster tests.
+- Same-machine cluster support (`--local`) in `cloudfs setup`.
+- PDF image path fix for the offline bundle.
+
+## [0.11.5] - 2026-12-03
+
+- Linux builds on Ubuntu 22.04 (glibc 2.35) so bundles run on lab machines.
+
+## [0.11.4] - 2026-12-02
+
+- Self-contained setup, unified guide, offline kit fixes.
+
 ## [0.11.3] - 2026-10-23
 
 - Include `version.py` in the server and client Docker images.

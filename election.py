@@ -1,15 +1,18 @@
 """Heartbeats, failure detection, elections, and leader fencing."""
 
 import hashlib
+import logging
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from replication import PeerConnection, parse_peers
+from replication import PeerConnection, ReplicationError, parse_peers
+
+logger = logging.getLogger(__name__)
 
 
 class Role:
-    """Cluster roles used by :class:`ClusterNode`."""
+    """Cluster roles used by `ClusterNode`."""
 
     Follower = "follower"
     Candidate = "candidate"
@@ -43,6 +46,15 @@ class ClusterNode:
             int(hashlib.sha256(config.server_id.encode("utf-8")).hexdigest(), 16)
             % 1000
         ) / 1000.0
+        self._peer_health = {
+            peer.server_id: {
+                "address": "{}:{}".format(peer.host, peer.port),
+                "ok": None,
+                "error": None,
+            }
+            for peer in self.peers
+        }
+        self._peer_health_lock = threading.Lock()
 
     @property
     def role(self):
@@ -76,6 +88,7 @@ class ClusterNode:
 
     def start(self):
         """Start the cluster monitor and elect the initial primary."""
+        self._log_token_fingerprint()
         initialized = self.log.get_meta("initialized")
         if self.config.role == "primary" and not initialized:
             self.log.set_meta("initialized", "1")
@@ -86,6 +99,22 @@ class ClusterNode:
             target=self._monitor, name="cluster-node", daemon=True
         )
         self._thread.start()
+
+    def _log_token_fingerprint(self):
+        """Log a non-reversible token fingerprint so nodes can be compared."""
+        token = self.config.cluster_token or ""
+        if not token:
+            logger.warning(
+                "server %s has no cluster token: replication is unauthenticated",
+                self.config.server_id,
+            )
+            return
+        fingerprint = hashlib.sha256(token.encode("utf-8")).hexdigest()[:12]
+        logger.info(
+            "cluster token fingerprint for %s: %s",
+            self.config.server_id,
+            fingerprint,
+        )
 
     def stop(self):
         self._stop.set()
@@ -108,11 +137,56 @@ class ClusterNode:
         try:
             connection.connect()
             connection.send(message)
-            return connection.recv()
-        except (OSError, EOFError, ValueError):
+            response = connection.recv()
+        except (OSError, EOFError, ValueError, ReplicationError) as error:
+            self._record_peer_health(peer, error)
             return None
+        else:
+            self._record_peer_health(peer, None)
+            return response
         finally:
             connection.close()
+
+    def _record_peer_health(self, peer, error):
+        """Remember why a peer could not be reached and surface it in logs.
+
+        Losing the replication port is the usual reason a cluster never elects
+        a primary. Without this, connection errors are swallowed and the admin
+        panel only shows "primary None", which is impossible to diagnose.
+        """
+        detail = None
+        if error is not None:
+            detail = "{}: {}".format(type(error).__name__, error)
+        with self._peer_health_lock:
+            state = self._peer_health.get(peer.server_id)
+            if state is None:
+                return
+            previous = state["error"]
+            state["ok"] = error is None
+            state["error"] = detail
+        if error is not None and detail != previous:
+            logger.warning(
+                "replication peer %s (%s:%s) unreachable: %s",
+                peer.server_id,
+                peer.host,
+                peer.port,
+                detail,
+            )
+        elif error is None and previous is not None:
+            logger.info(
+                "replication peer %s (%s:%s) reachable again",
+                peer.server_id,
+                peer.host,
+                peer.port,
+            )
+
+    def peer_health(self):
+        """Return the last observed reachability of every configured peer."""
+        with self._peer_health_lock:
+            return [
+                dict(server_id=peer.server_id, **self._peer_health[peer.server_id])
+                for peer in self.peers
+            ]
 
     def _broadcast(self, message):
         if not self.peers:

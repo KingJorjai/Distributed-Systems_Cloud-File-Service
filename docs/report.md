@@ -1,6 +1,6 @@
 # Final Report: Cloud File Service
 
-**Authors:** Jorge Arévalo Fernández, Jon Gonzalez Fernandez, Anne Baquedano Mella, Laura Rodríguez Rodríguez
+**Authors:** Jorge Arévalo Fernández, Jon González Fernández, Anne Baquedano Mella, Laura Rodríguez Rodríguez
 
 **Course:** Distributed Systems, Bachelor's Degree in Informatics Engineering
 
@@ -36,11 +36,13 @@ different machines or containers.
 - **Location transparency:** the client discovers the current primary through
   the `PRIM` command and a list of seed endpoints.
 - **Replication transparency:** clients do not choose a replica; they send
-  mutations to the primary, which obtains a 2/3 quorum.
+  mutations to the primary, which obtains a majority (floor(N/2)+1).
 - **Concurrency:** the server handles one thread per client and serializes
   mutations at the primary.
-- **Fault tolerance:** committed operations survive a primary crash; a new
-  primary is elected and a returning node receives a snapshot.
+- **Fault tolerance:** an operation is acknowledged only after a majority has
+  stored it; a new primary is elected on failure and a returning node receives
+  a snapshot. A crash on the primary between commit and local apply is recovered
+  through rejoin.
 - **Sharing:** owners grant `ro`/`rw` access to other users, and active clients
   receive change notifications.
 - **Consistency model:** mutations are linearized at the primary; secondary
@@ -59,7 +61,7 @@ different machines or containers.
 | Passive replication | Implemented | Primary/secondaries, quorum, durable log, snapshot rejoin |
 | Failure detection and election | Implemented | Heartbeats, terms, votes, fencing, step-down |
 | Sharing and notifications | Implemented | `ro`/`rw`, `UPDT`, offline reconciliation |
-| Distributed transactions | Not implemented | Each mutation is one atomic primary operation |
+| Distributed transactions | Not implemented | One replicated entry per mutation; file writes are applied sequentially, not atomically across files |
 | Exclusive access | Not implemented | No locks or leases |
 | Generic consensus | Not implemented | Leader election only |
 | Secure multiparty computation | Not implemented | Out of scope |
@@ -88,8 +90,9 @@ flowchart LR
 ### Client
 
 `SyncWorker` watches the local folder with `watchdog`. Events are coalesced and
-written to a durable SQLite outbox before execution. At startup it reconciles
-the server manifest with its last known state:
+written to a durable SQLite outbox before execution, covering retries while the
+process is running. After a restart, state is rebuilt through reconciliation.
+At startup it reconciles the server manifest with its last known state:
 
 - uploads new or locally modified files;
 - downloads missing or remotely modified files;
@@ -134,7 +137,8 @@ restarted node that is behind receives a `SNAP` snapshot from the leader.
 
 Shares are stored in a replicated `shares` table. The owner always has implicit
 `rw`; self-shares and the anonymous user are rejected. A stale write or delete
-creates a conflict copy, and the client keeps the two versions. The primary's
+creates a conflict copy; for a delete, the tombstone is applied to the official
+path and the conflict copy preserves the local content. The primary's
 `NotificationHub` sends `UPDT` messages to the owner and matching grantees,
 excluding the client that originated the change. Active clients apply updates
 immediately; offline clients reconcile on the next start.
@@ -155,12 +159,12 @@ step-down. Admin mutations use the same replicated path as client mutations.
 - **Deterministic operations.** The primary computes revision, hash,
   `mtime_ns`, conflict names, and data before replication. `FileStore.apply_operation`
   never recalculates them on a secondary.
-- **Durable log.** `ReplicationLog` persists `(term, index, payload, committed)`
+- **Durable log.** `ReplicationLog` persists `(term, idx, payload, committed)`
   and the commit index, allowing restart and rejoin. See `replication.py`.
 - **Quorum before apply.** `Replicator.replicate` broadcasts and commits only
   after a majority; see `replication.py:Replicator`.
 - **Reliable broadcast for passive replication.** The primary sends each
-  operation to all secondaries, waits for a majority of ACKs, and only then
+  operation to all secondaries, waits for a majority of the cluster (the primary counts), and only then
   commits. This is a replication primitive, not a generic group-communication
   library.
 - **Conflict preservation.** `FileStore.plan_put_with_conflict` and
@@ -230,8 +234,8 @@ python -m ruff check .
 mkdocs build --strict
 ```
 
-At the time of writing, the suite contains **178 tests**, all passing on
-Python 3.10.12 and in CI. The coverage includes:
+At the time of writing, the suite contains **182 tests**, all passing on
+Python 3.10 (CI) and in CI. The coverage includes:
 
 - configuration precedence, TLS rejection, path traversal and symlink checks;
 - file storage, revisions, tombstones, conflict copies, snapshots and state
@@ -241,19 +245,17 @@ Python 3.10.12 and in CI. The coverage includes:
 - failover election, client redirection with `PRIM`, rejoin and post-failover
   notification;
 - GUI controller, daemon IPC, autostart, HTTPS admin sessions, and CSRF;
-- sharing ACLs, notification delivery, revocation and offline reconciliation;
-- daemon IPC, GUI controller actions, single instance, autostart and HTTPS admin
-  sessions/CSRF.
+- sharing ACLs, notification delivery, revocation and offline reconciliation.
 
 Measured results:
 
 | Property | Result |
 | --- | --- |
 | Replica convergence | Three replicas reach the same `state_hash` after mutations |
-| Failover | Local demo elects a secondary well under the 5 s target |
+| Failover | Local demo elects a secondary (election timeout is 1.5-3.0 s) |
 | Post-failover upload | Committed and visible in the new primary |
 | Rejoin | Old primary converges through snapshot |
-| Notifications | Delivered to an active owner/grantee in under 2 s in tests |
+| Notifications | Delivered to an active owner/grantee (blocking read in tests) |
 | Admin | HTTPS `/healthz` OK on all three Compose nodes |
 
 The GUI and tray were exercised through the controller/IPC layer, automated
@@ -261,7 +263,7 @@ tests, and a PyInstaller bundle. A real desktop session is still required for
 the final visual and tray checklist because CI is headless.
 
 The efficiency figures are functional checks, not a formal benchmark: the suite
-has 178 tests, and the demos verify convergence, failover, rejoin, and
+has 182 tests, and the demos verify convergence, failover, rejoin, and
 notifications. The client cache avoids rereading unchanged files in later
 reconciliations.
 
@@ -280,7 +282,7 @@ The expected final line reports the same state hash on all three servers.
 
 A self-contained Ubuntu 22.04 offline kit is available as a single ZIP for
 machines without Internet access or a Python installation. It contains the
-server, desktop client, CA, configuration, logs, and a no-terminal launcher.
+server, desktop client, CA, configuration, and logs.
 
 ## 8. Limitations and work remaining
 

@@ -1,5 +1,10 @@
 # Quick Start
 
+Looking for a ready-to-run kit? Download
+[CloudFS-Offline-0.11.6-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.6/CloudFS-Offline-0.11.6-linux-x64.zip)
+(13.5 MB, Ubuntu 22.04 x64) or see the [Offline Kit](offline-kit.md) and the
+[Installation guide](installation.md). This page covers running from source.
+
 ## Requirements
 
 - Python 3.10 or newer.
@@ -45,12 +50,16 @@ In the first terminal:
 
 ```sh
 source .venv/bin/activate
+cp config.toml.example config.toml
 export TLS_CERT_FILE=certs/server.crt
 export TLS_KEY_FILE=certs/server.key
 export APP_PASSWORD_SAR='set-a-local-password'
 export APP_PASSWORD_SZA='set-another-local-password'
 python serv_fich_multithread.py
 ```
+
+Without `config.toml`, the server and client resolve their paths against
+`~/.config/cloudfs` instead of `./files` and `./client_files`.
 
 The server listens on port `50012` by default. It refuses plaintext
 connections.
@@ -62,16 +71,14 @@ In a second terminal:
 ```sh
 source .venv/bin/activate
 export CLIENT_TLS_CA_FILE=certs/ca.crt
-python cli_fich.py localhost 50012 client_files
+python cli_fich.py
 ```
 
-The arguments are:
-
-1. `server`: server hostname or IP address.
-2. `port`: server TCP port.
-3. `local_folder`: local folder to watch.
-
-The default local folder is `client_files`.
+`cli_fich.py` starts an interactive session (it asks for the username and
+password; server, port and folder come from `config.toml` or environment
+variables) or runs a single command such as `python cli_fich.py status`.
+See [Desktop Client](gui.md) for the GUI and daemon workflow. The default
+local folder is `client_files`.
 
 ## Register an account
 
@@ -83,8 +90,10 @@ USERalice
 PASSpassword123
 ```
 
-Registration is enabled by default and can be disabled with
-`ALLOW_REGISTRATION=false`.
+Send the lines over a TLS connection (for example with
+`openssl s_client`) terminated by CRLF. Passwords must be at least 8
+characters (`auth.py`). Registration is controlled by the replicated setting, initialized from
+`ALLOW_REGISTRATION`.
 
 ## Verify synchronization
 
@@ -98,5 +107,6 @@ server are downloaded, tombstones remove local copies, and concurrent edits
 produce conflict copies on both sides.
 
 The anonymous user can download known files but cannot upload, create
-directories, share files, or delete files. File listing is not currently
-implemented by the server.
+directories, share files, or delete files. `SYNC` returns the manifest of
+owned and shared files for authenticated users; `anonimous` receives an empty
+manifest.

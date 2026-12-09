@@ -12,49 +12,26 @@ class LineTooLong(ValueError):
 class Command:
     """Commands supported by the line-based file service protocol."""
 
-    (
-        User,
-        Password,
-        Download,
-        Download2,
-        Upload,
-        Upload2,
-        MakeDir,
-        RemoveDir,
-        Delete,
-        Exit,
-        Sync,
-        Stat,
-        Register,
-        ChangePassword,
-        Users,
-        Prim,
-        Share,
-        Unshare,
-        Shares,
-        Subscribe,
-    ) = (
-        "USER",
-        "PASS",
-        "DOWN",
-        "DOW2",
-        "UPLO",
-        "UPL2",
-        "MKDR",
-        "RMDR",
-        "DELE",
-        "EXIT",
-        "SYNC",
-        "STAT",
-        "REGI",
-        "CHPW",
-        "USRS",
-        "PRIM",
-        "SHAR",
-        "UNSH",
-        "SHRS",
-        "SUBS",
-    )
+    User: str = "USER"
+    Password: str = "PASS"
+    Download: str = "DOWN"
+    Download2: str = "DOW2"
+    Upload: str = "UPLO"
+    Upload2: str = "UPL2"
+    MakeDir: str = "MKDR"
+    RemoveDir: str = "RMDR"
+    Delete: str = "DELE"
+    Exit: str = "EXIT"
+    Sync: str = "SYNC"
+    Stat: str = "STAT"
+    Register: str = "REGI"
+    ChangePassword: str = "CHPW"
+    Users: str = "USRS"
+    Prim: str = "PRIM"
+    Share: str = "SHAR"
+    Unshare: str = "UNSH"
+    Shares: str = "SHRS"
+    Subscribe: str = "SUBS"
 
 
 def encode_path(path: str) -> str:
@@ -63,7 +40,7 @@ def encode_path(path: str) -> str:
 
 
 def decode_path(value: str) -> str:
-    """Decode a path previously produced by :func:`encode_path`."""
+    """Decode a path previously produced by `encode_path`."""
     return unquote(value)
 
 

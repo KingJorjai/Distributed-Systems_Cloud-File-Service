@@ -197,6 +197,7 @@ class FileStore:
         self._connection.commit()
 
     def close(self):
+        """close."""
         with self._lock:
             self._connection.close()
 
@@ -290,6 +291,7 @@ class FileStore:
                 self._connection.commit()
 
     def get_user(self, username):
+        """get user."""
         with self._lock:
             row = self._connection.execute(
                 "SELECT username, role, disabled FROM users WHERE username = ?",
@@ -300,6 +302,7 @@ class FileStore:
         return User(row[0], row[1], bool(row[2]))
 
     def list_users(self):
+        """list users."""
         with self._lock:
             rows = self._connection.execute(
                 "SELECT username, role, disabled FROM users ORDER BY username"
@@ -307,6 +310,7 @@ class FileStore:
         return [User(row[0], row[1], bool(row[2])) for row in rows]
 
     def set_user_disabled(self, username, disabled):
+        """set user disabled."""
         with self._lock:
             cursor = self._connection.execute(
                 "UPDATE users SET disabled = ? WHERE username = ?",
@@ -317,6 +321,7 @@ class FileStore:
             raise UserNotFoundError(username)
 
     def set_password(self, username, password):
+        """set password."""
         if not validate_password(password):
             raise StoreError("Password must be at least 8 characters.")
         digest, salt, iterations = hash_password(password)
@@ -346,6 +351,7 @@ class FileStore:
         return User(row[0], row[4], False)
 
     def plan_share_create(self, owner, path, grantee, access):
+        """plan share create."""
         if owner == grantee:
             raise SelfShareError("A user cannot share with themselves.")
         if access not in {"ro", "rw"}:
@@ -368,6 +374,7 @@ class FileStore:
         }
 
     def plan_share_revoke(self, owner, path, grantee):
+        """plan share revoke."""
         normalized = _normalize_path(path)
         return {
             "kind": "share",
@@ -378,6 +385,7 @@ class FileStore:
         }
 
     def create_share(self, owner, path, grantee, access):
+        """create share."""
         if owner == grantee:
             raise SelfShareError("A user cannot share with themselves.")
         if access not in {"ro", "rw"}:
@@ -399,6 +407,7 @@ class FileStore:
             self._connection.commit()
 
     def revoke_share(self, owner, path, grantee):
+        """revoke share."""
         normalized = _normalize_path(path)
         with self._lock:
             cursor = self._connection.execute(
@@ -410,6 +419,7 @@ class FileStore:
             raise NotFoundError("Share does not exist.")
 
     def list_shares(self, owner=None, grantee=None):
+        """list shares."""
         query = "SELECT owner, path, grantee, access FROM shares"
         clauses = []
         parameters = []
@@ -632,9 +642,11 @@ class FileStore:
             return operations, tombstone, conflict_record
 
     def plan_mkdir(self, owner, path):
+        """plan mkdir."""
         return [{"kind": "mkdir", "owner": owner, "path": _normalize_path(path)}]
 
     def plan_rmdir(self, owner, path):
+        """plan rmdir."""
         normalized = _normalize_path(path)
         operations = []
         with self._lock:
@@ -683,6 +695,7 @@ class FileStore:
         }
 
     def plan_user_disabled(self, username, disabled):
+        """plan user disabled."""
         if self.get_user(username) is None:
             raise UserNotFoundError(username)
         return {
@@ -692,15 +705,18 @@ class FileStore:
         }
 
     def plan_setting(self, key, value):
+        """plan setting."""
         return {"kind": "setting", "key": key, "value": str(value)}
 
     def registration_enabled(self, default=True):
+        """registration enabled."""
         value = self.get_setting("registration_enabled")
         if value is None:
             return default
         return str(value).lower() in {"1", "true", "yes", "on"}
 
     def plan_user_password(self, username, password):
+        """plan user password."""
         if not validate_password(password):
             raise StoreError("Password must be at least 8 characters.")
         if self.get_user(username) is None:
@@ -886,6 +902,7 @@ class FileStore:
         return data, record
 
     def stat(self, owner, path):
+        """stat."""
         normalized = _normalize_path(path)
         with self._lock:
             row = self._connection.execute(
@@ -896,6 +913,7 @@ class FileStore:
         return self._row_to_record(row) if row is not None else None
 
     def delete(self, owner, path):
+        """delete."""
         normalized = _normalize_path(path)
         target = self._file_path(owner, normalized)
         with self._lock:
@@ -923,11 +941,13 @@ class FileStore:
         return FileRecord(owner, normalized, rev, digest, 0, mtime_ns, True)
 
     def mkdir(self, owner, path):
+        """mkdir."""
         normalized = _normalize_path(path)
         target = self._file_path(owner, normalized)
         os.makedirs(target, exist_ok=True)
 
     def rmdir(self, owner, path):
+        """rmdir."""
         normalized = _normalize_path(path)
         target = self._file_path(owner, normalized)
         with self._lock:
@@ -1165,6 +1185,7 @@ class FileStore:
             self._connection.commit()
 
     def get_setting(self, key, default=None):
+        """get setting."""
         with self._lock:
             row = self._connection.execute(
                 "SELECT value FROM settings WHERE key = ?", (key,)
@@ -1172,6 +1193,7 @@ class FileStore:
         return row[0] if row is not None else default
 
     def set_setting(self, key, value):
+        """set setting."""
         with self._lock:
             self._connection.execute(
                 "INSERT INTO settings(key, value) VALUES (?, ?) "

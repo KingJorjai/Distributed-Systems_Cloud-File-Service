@@ -2,8 +2,8 @@
 
 **Duration:** 15 minutes + 5 minutes of questions.
 
-**Speakers:** one block per group member. Demo is integrated, not a separate
-long block.
+**Speakers:** three blocks; Anne Baquedano Mella and Laura Rodríguez Rodríguez
+share block 3. Demo is integrated, not a separate long block.
 
 ## Block 1 — Problem, objectives, and architecture (5 minutes)
 
@@ -20,11 +20,11 @@ Demo: register/login and show a local file reaching the server.
 
 ## Block 2 — Replication, election, and failover (5 minutes)
 
-Speaker: Jon Gonzalez Fernandez
+Speaker: Jon González Fernández
 
 1. Passive replication and the primary/secondary roles.
 2. Deterministic operations and the durable `(term, index)` log.
-3. Reliable broadcast: `RB`, `ACK`, `COMMIT`, and 2/3 quorum.
+3. Reliable broadcast: `RB`, `ACK`, `COMMIT`, and majority (floor(N/2)+1) quorum.
 4. Failure detection, election, terms, fencing, and `PRIM`.
 5. Rejoin through snapshots.
 6. Client reconnection and reconciliation after failover.
@@ -39,7 +39,7 @@ Speaker: Anne Baquedano Mella / Laura Rodríguez Rodríguez
 2. Notifications: `SUBS`/`UPDT`, conflict copies, revocation, offline sync.
 3. Desktop GUI and daemon: tray, autostart, CLI control.
 4. HTTPS admin: users, shares, settings, status, step-down.
-5. Test results: 178 tests, Docker cluster, failover, notifications.
+5. Test results: 182 tests, Docker cluster, failover, notifications.
 6. Limitations and pending work.
 7. Conclusions and lessons learned.
 

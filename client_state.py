@@ -78,6 +78,7 @@ class ClientState:
 
     @property
     def client_id(self):
+        """client id."""
         with self._lock:
             row = self._connection.execute(
                 "SELECT value FROM meta WHERE key = 'client_id'"
@@ -92,12 +93,14 @@ class ClientState:
             return value
 
     def close(self):
+        """close."""
         with self._lock:
             if self._connection is not None:
                 self._connection.close()
                 self._connection = None
 
     def set_file(self, entry):
+        """set file."""
         with self._lock:
             self._connection.execute(
                 "INSERT INTO files(owner, path, rev, hash, size, deleted, access) "
@@ -118,6 +121,7 @@ class ClientState:
             self._connection.commit()
 
     def get_file(self, owner, path):
+        """get file."""
         with self._lock:
             row = self._connection.execute(
                 "SELECT owner, path, rev, hash, size, deleted, access "
@@ -137,6 +141,7 @@ class ClientState:
         }
 
     def list_files(self):
+        """list files."""
         with self._lock:
             rows = self._connection.execute(
                 "SELECT owner, path, rev, hash, size, deleted, access FROM files"
@@ -155,6 +160,7 @@ class ClientState:
         ]
 
     def enqueue(self, action, owner, path):
+        """enqueue."""
         with self._lock:
             cursor = self._connection.execute(
                 "INSERT INTO outbox(action, owner, path, created_at) VALUES (?, ?, ?, ?)",
@@ -169,6 +175,7 @@ class ClientState:
             return cursor.lastrowid
 
     def pending(self):
+        """pending."""
         with self._lock:
             rows = self._connection.execute(
                 "SELECT id, action, owner, path FROM outbox ORDER BY id"
@@ -184,6 +191,7 @@ class ClientState:
         ]
 
     def ack(self, change_id):
+        """ack."""
         with self._lock:
             self._connection.execute(
                 "DELETE FROM outbox WHERE id = ?", (change_id,)
@@ -191,11 +199,13 @@ class ClientState:
             self._connection.commit()
 
     def clear_outbox(self):
+        """clear outbox."""
         with self._lock:
             self._connection.execute("DELETE FROM outbox")
             self._connection.commit()
 
     def delete_file(self, owner, path):
+        """delete file."""
         with self._lock:
             self._connection.execute(
                 "DELETE FROM files WHERE owner = ? AND path = ?", (owner, path)
@@ -203,6 +213,7 @@ class ClientState:
             self._connection.commit()
 
     def delete_tree(self, owner, prefix):
+        """delete tree."""
         with self._lock:
             pattern = prefix + "/%"
             self._connection.execute(

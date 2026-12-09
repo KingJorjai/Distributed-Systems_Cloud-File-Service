@@ -2,16 +2,20 @@
 
 import hmac
 import json
+import logging
 import socket
 import sqlite3
 import ssl
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
 import szasar
 from tls import client_context, server_context
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -24,7 +28,7 @@ class Peer:
 
 
 def parse_peers(value):
-    """Parse ``id@host:port,...`` into a tuple of :class:`Peer`."""
+    """Parse ``id@host:port,...`` into a tuple of `Peer`."""
     peers = []
     for item in value.split(","):
         item = item.strip()
@@ -296,9 +300,12 @@ class PeerConnection:
         self.send({"type": "HELLO", **hello})
         response = self.recv()
         if response.get("type") != "HELLO_OK":
+            reason = response.get("reason") or response.get("type")
             self.close()
             raise ReplicationError(
-                "Replication handshake failed: {}".format(response)
+                "Replication handshake rejected by {}:{}: {}".format(
+                    self.peer.host, self.peer.port, reason
+                )
             )
         self.remote = response
 
@@ -333,6 +340,7 @@ class ReplicationServer:
         self._connections = set()
         self._lock = threading.Lock()
         self._apply_lock = threading.Lock()
+        self._rejected_at = {}
         self.port = None
 
     def start(self):
@@ -397,6 +405,19 @@ class ReplicationServer:
     def _send(self, connection, message):
         connection.sendall(_encode(message))
 
+    def _log_rejected_peer(self, peer_id):
+        """Warn about a token mismatch at most once per peer every 30 seconds."""
+        now = time.monotonic()
+        with self._lock:
+            last = self._rejected_at.get(peer_id)
+            if last is not None and now - last < 30:
+                return
+            self._rejected_at[peer_id] = now
+        logger.warning(
+            "replication handshake from %s rejected: cluster_token mismatch",
+            peer_id,
+        )
+
     def _handle(self, connection):
         reader = szasar.SocketReader(
             connection, max_line=MAX_REPLICATION_MESSAGE
@@ -404,13 +425,20 @@ class ReplicationServer:
         try:
             hello = json.loads(reader.readline().decode("utf-8"))
             if hello.get("type") != "HELLO":
-                self._send(connection, {"type": "HELLO_ERROR"})
+                self._send(
+                    connection,
+                    {"type": "HELLO_ERROR", "reason": "unexpected_message"},
+                )
                 return
             expected = self.config.cluster_token
             if expected and not hmac.compare_digest(
                 expected, str(hello.get("token", ""))
             ):
-                self._send(connection, {"type": "HELLO_ERROR"})
+                self._log_rejected_peer(str(hello.get("id") or "unknown"))
+                self._send(
+                    connection,
+                    {"type": "HELLO_ERROR", "reason": "cluster_token_mismatch"},
+                )
                 return
             if self.cluster is not None and int(hello.get("term", 0)) > self.log.term():
                 self.cluster.observe_term(int(hello["term"]))
@@ -667,6 +695,7 @@ class Replicator:
         return acknowledged, connections
 
     def _send_to_peer(self, peer, message):
+        error = None
         for _ in range(2):
             connection = PeerConnection(self.config, peer)
             try:
@@ -678,7 +707,15 @@ class Replicator:
                     and int(response.get("index", -1)) == int(message["index"])
                 ):
                     return connection
-            except (OSError, ReplicationError, json.JSONDecodeError):
-                pass
+                error = "unexpected response: {}".format(response.get("type"))
+            except (OSError, ReplicationError, json.JSONDecodeError) as exc:
+                error = "{}: {}".format(type(exc).__name__, exc)
             connection.close()
+        logger.warning(
+            "replication to %s (%s:%s) failed: %s",
+            peer.server_id,
+            peer.host,
+            peer.port,
+            error,
+        )
         return None

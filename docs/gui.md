@@ -16,7 +16,9 @@ flowchart LR
 ## Install
 
 Download the self-contained release bundle for Windows x64 or Linux x64 and
-extract it. No Python installation is required.
+extract it. No Python installation is required. On Linux the simplest option
+is the offline kit:
+[CloudFS-Offline-0.11.6-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.6/CloudFS-Offline-0.11.6-linux-x64.zip).
 
 - Windows: run `cloud-file-client-gui.exe`. SmartScreen may warn because the
   bundle is not code-signed.
@@ -28,7 +30,7 @@ The CLI bundle is separate and connects to the same daemon.
 
 ## First run
 
-1. Enter the server host/port or the cluster seed endpoints.
+1. Enter the server host/port (cluster seed endpoints go in Settings).
 2. Choose a CA certificate if the server uses a private CA.
 3. Choose the local folder.
 4. Register a new account or log in.
@@ -45,10 +47,11 @@ Settings are stored in the standard per-user configuration directory:
 - Linux: `$XDG_CONFIG_HOME/cloudfs/config.toml` or `~/.config/cloudfs/config.toml`
 
 `CONFIG_FILE` overrides the path. Environment variables still override TOML
-values. The GUI can enable autostart at login; on Linux it installs a
-`systemd --user` unit at `~/.config/systemd/user/cloud-file-client.service`,
-and on Windows it writes the `CloudFileService` value under the current
-user's `Run` registry key.
+values. The GUI can install an autostart entry; on Linux it writes a
+`systemd --user` unit at `~/.config/systemd/user/cloud-file-client.service`
+(enable it with `systemctl --user enable cloud-file-client.service`), and on
+Windows it writes the `CloudFileService` value under the current user's `Run`
+registry key.
 
 ## Shares
 
@@ -72,12 +75,16 @@ The CLI controls the same daemon:
 ```sh
 cloud-file-client status
 cloud-file-client login <username>
+cloud-file-client logout
+cloud-file-client users
+cloud-file-client password
 cloud-file-client shares
 cloud-file-client share docs bob ro
 cloud-file-client unshare docs bob
 cloud-file-client pause
 cloud-file-client resume
-cloud-file-client quit
+cloud-file-client quit          # exits the CLI only
+cloud-file-client shutdown      # stops the daemon
 ```
 
 `cloud-file-client --foreground` runs a direct debug worker without the daemon.
@@ -90,5 +97,4 @@ cloud-file-client quit
   server is the primary (the client follows `PRIM`).
 - **Tray missing:** install the desktop's status-notifier/AppIndicator support;
   the GUI still works minimized.
-- **Wrong folder:** save settings, then restart synchronization from the
-  toolbar.
+- **Wrong folder:** save settings; the daemon reloads them automatically.

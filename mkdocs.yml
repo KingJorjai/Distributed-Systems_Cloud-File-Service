@@ -1,5 +1,5 @@
 site_name: Cloud File Service
-site_description: Automatic one-way file synchronization between a client and a multithreaded server.
+site_description: File synchronization from a client folder to a multithreaded server, with server changes downloaded on the next reconciliation.
 site_url: https://kingjorjai.github.io/Distributed-Systems_Cloud-File-Service/
 repo_url: https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service
 repo_name: KingJorjai/Distributed-Systems_Cloud-File-Service
@@ -53,9 +53,11 @@ plugins:
             docstring_options:
               warn_missing_types: false
             members_order: source
-            show_source: true
+            show_source: false
             show_root_heading: true
             show_object_full_path: false
+            show_if_no_docstring: true
+            heading_level: 2
             separate_signature: true
             merge_init_into_class: true
 
@@ -94,6 +96,16 @@ nav:
       - Presentation: presentation/outline.md
       - Release Policy: release.md
   - API Reference:
-      - Sync Client: api/sync-client.md
-      - Server: api/server.md
-      - Protocol Helpers: api/protocol.md
+      - Index: api/index.md
+      - Client API: api/sync-client.md
+      - Server API: api/server.md
+      - Protocol Helpers API: api/protocol.md
+      - Replication API: api/replication.md
+      - Election API: api/election.md
+      - Notification Hub API: api/notification-hub.md
+      - Daemon Service API: api/daemon-service.md
+      - IPC API: api/ipc.md
+      - Configuration API: api/config.md
+      - TLS API: api/tls.md
+      - Admin Service API: api/admin-service.md
+      - Server Admin API: api/server-admin-api.md

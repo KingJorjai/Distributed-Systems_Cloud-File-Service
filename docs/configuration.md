@@ -6,17 +6,23 @@ configuration directory:
 - Windows: `%APPDATA%\CloudFileService\config.toml`
 - Linux: `$XDG_CONFIG_HOME/cloudfs/config.toml` or `~/.config/cloudfs/config.toml`
 
-`CONFIG_FILE` overrides the path. A local `config.toml` can still be used for
-development. The GUI writes the standard file.
+In the offline kit the client reads `config/client.toml` next to the binary
+instead. `CONFIG_FILE` overrides the path. A local `config.toml` can still be
+used for development. The GUI writes the standard per-user file (not the kit
+file).
+
+Configuration is discovered in this order:
+
+1. `--config <path>` (or `CONFIG_FILE`).
+2. `config/server.toml` or `config/client.toml` in the current directory.
+3. `config.toml` in the current directory.
+4. The standard per-user path above.
 
 Configuration precedence is:
 
-1. Explicit client command-line arguments.
-2. Environment variables.
-3. Values in `config.toml`.
-4. Built-in defaults.
-
-The file can be selected with `CONFIG_FILE`.
+1. Environment variables.
+2. Values in `config.toml`.
+3. Built-in defaults.
 
 ## Application file
 
@@ -28,6 +34,7 @@ local_path = "client_files"
 tls_ca_file = ""
 tls_server_name = ""
 state_dir = ""
+peers = ""
 
 [server]
 host = ""
@@ -41,21 +48,27 @@ max_file_size = 10485760
 space_margin = 52428800
 ```
 
-## Client arguments
+## Client options
+
+`cli_fich.py` is a command-line frontend over the daemon's IPC socket. Run it
+with no arguments for an interactive session, or with a single action:
 
 ```sh
-python cli_fich.py [server [port [local_folder]]]
+python cli_fich.py [status | login <user> | shares | ...]
 ```
 
-| Setting | Default | Description |
-| --- | --- | --- |
-| `server` | `client.server` | Server hostname or IP address. |
-| `port` | `client.port` | Server TCP port. |
-| `local_folder` | `client.local_path` | Folder watched by the automatic synchronizer. |
+Configuration comes from `config.toml` (see `CLIENT_*` keys) plus these
+environment variables:
 
-Environment variables: `CLIENT_SERVER`, `CLIENT_PORT`, `CLIENT_LOCAL_PATH`,
-`CLIENT_PEERS`, `CLIENT_TLS_CA_FILE`, `CLIENT_TLS_SERVER_NAME`, and
-`CLIENT_STATE_DIR`.
+| Variable | Meaning |
+| --- | --- |
+| `CLIENT_SERVER` | Server hostname or IP address. |
+| `CLIENT_PORT` | Server TCP port. |
+| `CLIENT_LOCAL_PATH` | Folder watched by the automatic synchronizer. |
+| `CLIENT_PEERS` | Comma-separated `host:port` bootstrap seeds. |
+| `CLIENT_TLS_CA_FILE` | CA bundle (empty = system store). |
+| `CLIENT_TLS_SERVER_NAME` | TLS SNI name (empty when endpoints differ). |
+| `CLIENT_STATE_DIR` | Override the durable state directory. |
 
 `CLIENT_PEERS` is a comma-separated `host:port` list used as bootstrap seeds.
 The client asks `PRIM` for the current primary and redirects if necessary. Leave

@@ -113,7 +113,7 @@
     \item The primary plans a deterministic operation: revision, hash,
       \texttt{mtime}, conflict name, and data.
     \item It sends \texttt{RB} to the secondaries and waits for ACK.
-    \item With a 2/3 majority it appends a committed log entry.
+    \item With a majority (floor(N/2)+1) it appends a committed log entry.
     \item It applies the operation locally and sends \texttt{COMMIT}.
     \item Secondaries apply committed entries in order.
   \end{enumerate}
@@ -228,7 +228,7 @@
       \toprule
       Check & Result \\
       \midrule
-      Test suite & 178 tests passing \\
+      Test suite & 182 tests passing \\
       Lint & \texttt{ruff check} clean \\
       Docs & strict MkDocs build \\
       Replicas & same state hash after mutations \\

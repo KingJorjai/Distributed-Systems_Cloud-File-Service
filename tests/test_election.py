@@ -106,6 +106,38 @@ class ClusterNodeTests(unittest.TestCase):
 
         self.assertEqual(node.role, Role.Follower)
 
+    def test_unreachable_peer_is_logged_and_reported(self):
+        node = self.make_node(
+            role="secondary", peers="server2@127.0.0.1:1"
+        )
+
+        with self.assertLogs("election", level="WARNING") as captured:
+            response = node._send(
+                node.peers[0], {"type": "HB", "term": 1, "leader": "server1"}
+            )
+
+        self.assertIsNone(response)
+        self.assertIn("127.0.0.1:1", captured.output[0])
+        health = node.peer_health()
+        self.assertEqual(len(health), 1)
+        self.assertFalse(health[0]["ok"])
+        self.assertIn("ConnectionRefusedError", health[0]["error"])
+
+    def test_peer_health_starts_as_not_checked(self):
+        node = self.make_node(peers="server2@127.0.0.1:1")
+
+        self.assertEqual(
+            node.peer_health(),
+            [
+                {
+                    "server_id": "server2",
+                    "address": "127.0.0.1:1",
+                    "ok": None,
+                    "error": None,
+                }
+            ],
+        )
+
     def test_step_down_moves_to_follower(self):
         node = self.make_node()
         node.start()

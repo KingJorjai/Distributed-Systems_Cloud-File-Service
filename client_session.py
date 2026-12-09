@@ -236,6 +236,7 @@ class ClientSession:
         return entries
 
     def stat(self, owner, path):
+        """stat."""
         response = self._command(
             "{}{}".format(szasar.Command.Stat, self._address(owner, path))
         )
@@ -262,6 +263,7 @@ class ClientSession:
         return UploadResult(*self._parse_mutation(self._read_response()))
 
     def download(self, owner, path):
+        """download."""
         size = int(
             self._command(
                 "{}{}".format(
@@ -274,6 +276,7 @@ class ClientSession:
         return self.reader.read_exact(size)
 
     def delete(self, owner, path, rev=None, client_id=None):
+        """delete."""
         query = []
         if rev is not None:
             query.append("rev={}".format(rev))
@@ -293,19 +296,23 @@ class ClientSession:
         )
 
     def mkdir(self, owner, path):
+        """mkdir."""
         self._command(
             "{}{}".format(szasar.Command.MakeDir, self._address(owner, path))
         )
 
     def rmdir(self, owner, path):
+        """rmdir."""
         self._command(
             "{}{}".format(szasar.Command.RemoveDir, self._address(owner, path))
         )
 
     def subscribe(self, client_id):
+        """subscribe."""
         self._command("{}{}".format(szasar.Command.Subscribe, client_id))
 
     def read_notification(self):
+        """read notification."""
         line = self.reader.readline().decode("ascii")
         if line.startswith("ER"):
             raise SyncError(line[2:])
@@ -327,6 +334,7 @@ class ClientSession:
         )
 
     def shares(self):
+        """shares."""
         count = int(self._command(szasar.Command.Shares))
         shares = []
         for _ in range(count):
@@ -341,6 +349,7 @@ class ClientSession:
         return shares
 
     def share(self, path, grantee, access):
+        """share."""
         self._command(
             "{}{}?{}?{}".format(
                 szasar.Command.Share,
@@ -351,6 +360,7 @@ class ClientSession:
         )
 
     def unshare(self, path, grantee):
+        """unshare."""
         self._command(
             "{}{}?{}".format(
                 szasar.Command.Unshare,
@@ -360,6 +370,7 @@ class ClientSession:
         )
 
     def users(self):
+        """users."""
         count = int(self._command(szasar.Command.Users))
         names = [self.reader.readline().decode("ascii") for _ in range(count)]
         if self.reader.readline() != b"END":
@@ -367,6 +378,7 @@ class ClientSession:
         return names
 
     def change_password(self, old_password, new_password):
+        """change password."""
         encoded_old = quote(old_password, safe="")
         encoded_new = quote(new_password, safe="")
         self._command(

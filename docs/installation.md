@@ -17,17 +17,19 @@ Read Path A first: it explains the concepts that Path C relies on.
 
 ## What you receive
 
-- `CloudFS-Offline-0.11.6-linux-x64.zip` - the offline kit: the single
-  `cloudfs` executable (server, client, setup and status), the packaging
-  tools and this guide. Used by both paths.
+- [CloudFS-Offline-0.11.6-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.6/CloudFS-Offline-0.11.6-linux-x64.zip) -
+  the offline kit: the single `cloudfs` executable (server, client, setup and
+  status), the packaging tools and this guide. Used by both paths. Its SHA256 is
+  listed in [SHA256SUMS](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.6/SHA256SUMS)
+  (and in [offline-kit.md](offline-kit.md)).
 
 The single `cloudfs` executable runs as `cloudfs server`, `cloudfs client`
 (which opens the GUI), `cloudfs setup` and `cloudfs status`.
 
-Every archive also contains:
+The ZIP also contains:
 
 - `docs/installation.pdf` - this guide.
-- `packaging/` - `make-certs.sh` and the systemd units (reference only).
+- `packaging/` - `tools/make-certs.sh` and the systemd units (reference only).
 - `README.txt` - the short version of this guide.
 
 ## Requirements
@@ -64,6 +66,9 @@ The quorum for `N` servers is `floor(N / 2) + 1`:
 This path uses the offline kit. No root access, no systemd, no Internet.
 
 ## A.1 Extract
+
+Download the ZIP from the [latest release](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases)
+(direct link: [CloudFS-Offline-0.11.6-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.6/CloudFS-Offline-0.11.6-linux-x64.zip)), then:
 
 ```sh
 unzip CloudFS-Offline-0.11.6-linux-x64.zip -d ~
@@ -128,8 +133,8 @@ private CA. Two options:
   Chrome/Chromium: Settings → Privacy and security → Security → Manage
   certificates → Authorities → Import.
 
-Log in as `sar`. You can create users, share folders and inspect the
-(single-node) cluster.
+Log in as `sar`. You can create users, revoke shares, change registration
+settings, and inspect the (single-node) cluster.
 
 ![Admin panel](assets/lab/05-admin-panel.png)
 
@@ -139,15 +144,26 @@ Log in as `sar`. You can create users, share folders and inspect the
 ./cloudfs status
 ```
 
-Expected: `PRIM: OK127.0.0.1:50012` and `Panel: HTTP 303 See Other`.
+Expected (the address is the one printed by `setup`):
+
+```text
+Token:     0123456789ab
+PRIM:      OK192.168.1.20:50012
+Panel:     HTTP 303 See Other
+```
+
+The `Token` line is a short fingerprint of the cluster token; in a cluster it
+must be identical on every node.
 
 ![Status check](assets/lab/06-status.png)
 
 ## A.7 Stop
 
-Press `Ctrl+C` in the server terminal. Close the client from its window.
+Press `Ctrl+C` in the server terminal. Closing the client window only
+minimizes it (the kit has no tray); synchronization keeps running. To stop
+the client, terminate the GUI/daemon process.
 
-# Path C - laboratory (no sudo, replicated cluster)
+## Path C - laboratory (no sudo, replicated cluster)
 
 Use this path when you have no root access and want a replicated cluster
 for the demonstration. Everything runs from your home directory; there is no
@@ -168,30 +184,53 @@ use any node as a seed.
 ## C.2 Generate the cluster bundle (once, on any machine)
 
 ```sh
-unzip CloudFS-Offline-0.11.6-linux-x64.zip -d ~
+unzip -o CloudFS-Offline-0.11.6-linux-x64.zip -d ~
 cd ~/CloudFS
 ./cloudfs setup --cluster 192.168.1.101,192.168.1.102,192.168.1.103
 ```
 
 `setup` creates `cluster/server1`, `cluster/server2` and `cluster/server3`,
-each with its own `config.toml`, `certs/` and `data/`, plus a shared CA and
-admin password. It prints the administrator credentials; save them.
+each with its own `config.toml`, `certs/`, `data/`, `logs/` and `shared-certs/`,
+plus a shared CA and admin password. It prints the administrator credentials;
+save them.
+
+!!! warning
+    All three `config.toml` files must contain the same `cluster_token`; the
+    nodes reject each other otherwise and no primary is ever elected. `setup`
+    writes one shared token. Re-running `setup` generates a new token and new
+    certificates, so redistribute **all** node directories afterwards (or copy
+    the token to the other two configs and restart every server).
 
 ![Cluster setup](assets/lab/07-cluster-setup.png)
 
-## C.3 Copy each node to its machine
+## C.3 Copy the cluster to each machine
 
-Copy `cluster/server1` to `server1`, `cluster/server2` to `server2` and
-`cluster/server3` to `server3`. A USB stick or a shared folder is enough;
-`scp` works if SSH is available:
+Each machine runs only its own node, but it needs the whole `cluster/` folder so
+that the paths in the commands below are identical everywhere. A USB stick or a
+shared folder is enough; `scp` works if SSH is available:
 
 ```sh
-scp -r cluster/server2 user@192.168.1.102:~/CloudFS/
-scp -r cluster/server3 user@192.168.1.103:~/CloudFS/
+scp -r cluster user@192.168.1.102:~/CloudFS/
+scp -r cluster user@192.168.1.103:~/CloudFS/
 ```
 
-On each machine the folder must sit next to the `cloudfs` binary, or you pass
-`--config` with the full path.
+On `server1` the folder is already at `~/CloudFS/cluster`.
+
+### C.3.1 Open the ports between nodes
+
+The three nodes must accept each other on the client port (`50012`), the
+replication port (`60012`) and the admin port (`50080`). With `ufw`:
+
+```sh
+sudo ufw allow 50012/tcp
+sudo ufw allow 60012/tcp
+sudo ufw allow 50080/tcp
+```
+
+If the laboratory network filters traffic, ask for `60012/tcp` to be allowed
+between the three machines. Without the replication port the nodes cannot vote:
+all of them stay in `candidate`, the term keeps increasing, and the admin panel
+shows no primary (and cannot create users).
 
 ## C.4 Start the servers
 
@@ -200,15 +239,15 @@ Start the primary first, wait three seconds, then the secondaries:
 ```sh
 # on server1
 cd ~/CloudFS
-./cloudfs server --config server1/config.toml
+./cloudfs server --config cluster/server1/config.toml
 
 # on server2, after server1 is up
 cd ~/CloudFS
-./cloudfs server --config server2/config.toml
+./cloudfs server --config cluster/server2/config.toml
 
 # on server3
 cd ~/CloudFS
-./cloudfs server --config server3/config.toml
+./cloudfs server --config cluster/server3/config.toml
 ```
 
 Expected output:
@@ -231,15 +270,18 @@ On each client machine, extract the kit and create `config/client.toml`:
 [client]
 server = "192.168.1.101"
 port = 50012
-local_path = "client_files"
-tls_ca_file = "certs/ca.crt"
+local_path = "../client_files"
+tls_ca_file = "../certs/ca.crt"
 tls_server_name = ""
-state_dir = "state"
+state_dir = "../state"
 peers = "192.168.1.101:50012,192.168.1.102:50012,192.168.1.103:50012"
 ```
 
-Copy `certs/ca.crt` from any node into the client's `certs/` folder, or use
-the one shipped with the kit after regenerating it for your addresses.
+Relative paths are resolved against the directory that contains `config.toml`
+(`config/`), so use `../` to reach the kit root. Absolute paths also work.
+
+Copy `certs/ca.crt` from any node into the client's `certs/` folder. The
+kit's `certs/` directory is empty by default.
 
 ![Client configuration](assets/lab/11-client-config.png)
 
@@ -257,16 +299,36 @@ register a new account.
 
 ## C.7 Verification
 
+From the kit root, point at any node:
+
 ```sh
-./cloudfs status
+./cloudfs status --config cluster/server1/config.toml
 ```
 
-Expected: `PRIM: OK192.168.1.101:50012` and `Panel: HTTP 303 See Other`.
+Expected output: `Token:` (identical on all three nodes), `PRIM:` pointing at
+the current primary and one `Peer:      serverN@...:60012 OK` line per peer.
+For example:
+
+```text
+Token:     0123456789ab
+PRIM:      OK192.168.1.101:50012
+Panel:     HTTP 303 See Other
+Peer:      server2@192.168.1.102:60012 OK
+Peer:      server3@192.168.1.103:60012 OK
+```
+
+A `Peer: ... FAILED` line means the replication port is blocked or the
+`cluster_token` differs between the nodes.
+
+!!! note
+    The screenshots below come from a three-node rehearsal on one machine, so
+    they show loopback addresses (`127.0.0.x`). On the laboratory machines the
+    same output shows the addresses from the table in C.1.
 
 From any machine:
 
 ```sh
-printf 'PRIM\r\n' | openssl s_client -quiet -connect 192.168.1.101:50012 -CAfile certs/ca.crt 2>/dev/null
+timeout 3 bash -c "printf 'PRIM\\r\\n' | openssl s_client -quiet -connect 192.168.1.101:50012 -CAfile certs/ca.crt" 2>/dev/null
 ```
 
 Expected: `OK192.168.1.101:50012`.
@@ -281,33 +343,36 @@ or accept the warning once.
 
 1. Stop the primary (`Ctrl+C` in its terminal on `server1`).
 2. Wait 3-5 seconds.
-3. Run `./cloudfs status` (or `PRIM`); it returns a different node.
+3. Run `./cloudfs status --config cluster/serverN/config.toml` on a surviving
+   node (or send `PRIM`); it returns a different primary.
 4. Upload a file from a client.
 5. Restart `server1`; it rejoins as a follower.
 
 ![Failover](assets/lab/13-failover.png)
 
-## C.7b What a successful setup looks like
+## C.9 What a successful setup looks like
 
 When everything works, you should see:
 
-- `./cloudfs status` on any node returns `PRIM: OK192.168.1.101:50012` and
-  `Panel: HTTP 303 See Other`.
-- The admin panel at `https://192.168.1.101:50080/` shows all three nodes as
-  healthy, with `server1` as primary.
+- `./cloudfs status --config cluster/serverN/config.toml` on any node shows the
+  same `Token:` fingerprint, a `PRIM:` line pointing at the current primary,
+  `Panel: HTTP 303 See Other` and every `Peer:` line `OK`.
+- The admin panel at `https://192.168.1.101:50080/` shows the local node's
+  role and term, the commit index, the peer list and the current primary
+  (`server1`).
 - A file created in `client_files/` on one client appears under
   `data/<username>/` on the server and propagates to other clients that share
   it.
-- The client GUI shows a green "Synchronized" status.
+- The client GUI status pill shows `Connected` or `Syncing` in green.
 
-## C.9 Stop everything
+## C.10 Stop everything
 
 ```sh
 pkill -f "cloudfs server"
 pkill -f "cloudfs --daemon"
 ```
 
-# Verification
+## Verification
 
 Run these checks from any machine after installation.
 
@@ -333,13 +398,13 @@ printf 'PRIM\r\n' | openssl s_client -quiet -connect 192.168.1.101:50012 -CAfile
 
 Expected: `OK192.168.1.101:50012`.
 
-Admin panel responds:
+Admin panel responds (a GET to `/` redirects to login with 303):
 
 ```sh
-curl --cacert certs/ca.crt -sI https://192.168.1.101:50080/ | head -1
+curl --cacert certs/ca.crt -s -o /dev/null -w '%{http_code}\n' https://192.168.1.101:50080/healthz
 ```
 
-Expected: `HTTP/1.0 200 OK` or `HTTP/1.1 200 OK`.
+Expected: `200`.
 
 Client and server status:
 
@@ -347,9 +412,9 @@ Client and server status:
 ./cloudfs status
 ```
 
-Expected: `PRIM: OK...` and `Panel: HTTP 303 See Other`.
+Expected: `PRIM:      OK...` and `Panel:     HTTP 303 See Other`.
 
-# Everyday operation
+## Everyday operation
 
 Restart the server (Path A):
 
@@ -362,10 +427,11 @@ Restart a cluster node:
 
 ```sh
 # Press Ctrl+C in the node's terminal, then:
-./cloudfs server --config server1/config.toml
+./cloudfs server --config cluster/server1/config.toml
 ```
 
-Follow the server log:
+Follow the server log (single node: `logs/server.log`; cluster node:
+`serverN/logs/server.log`):
 
 ```sh
 tail -f logs/server.log
@@ -381,18 +447,33 @@ Update to a new version: stop the processes, replace the `cloudfs` binary and
 the `_internal/` folder, restart. Keep `config/`, `certs/`, `data/` and
 `state/`.
 
-Back up at least the `data/` folder and the client `client_files/` folder.
+Back up at least the `data/` (or `serverN/data/` in a cluster) folder and the
+client `client_files/` folder.
 The administrator password is not stored on disk; keep it safe.
 
-# Troubleshooting
+## Troubleshooting
 
 - **TLS error / certificate verify failed.** Every server address must be in
   the certificate SAN. Regenerate with `./cloudfs setup` (single machine) or
-  `./cloudfs setup --cluster` (three machines), then restart.
+  `./cloudfs setup --cluster` (three machines); re-running `setup` does not
+  replace stored passwords, and `./cloudfs setup --reset-admin` resets the
+  admin password.
 - **Connection refused.** Check the process and the configured ports.
   `ss -tlnp` shows what is listening.
-- **No primary.** Check `PRIM`, the server logs and that `cluster_token` is
-  identical on every node.
+- **No primary / "This operation requires the primary, but its URL is
+  unknown."** First compare the `Token:` fingerprint printed by
+  `./cloudfs status --config cluster/serverN/config.toml` on every node: all
+  three must be identical. A mismatch means the nodes were generated with
+  different `cluster_token` values (older kits generated one token per node);
+  copy the `cluster_token` from `server1` into the other two `config.toml`
+  files and restart all three servers. If the fingerprints match, check the
+  `Peer:` lines: every peer must be `OK`. If one says `FAILED (timed out)`,
+  open `60012/tcp` (or the configured `--replication-port`) between the three
+  machines. The server log prints the rejected peer and
+  `cluster_token_mismatch`, and the admin panel shows a `peer_status` row.
+- **Files copied directly into `data/<user>/` do not replicate.** Uploads go
+  through the client protocol, which records the file metadata; use the desktop
+  client instead of copying files into the server directory.
 - **Secondary admin redirect.** Set `admin_addresses` to browser-reachable URLs
   on every node.
 - **Client does not synchronize.** Open the GUI and log in; the daemon needs
@@ -405,10 +486,13 @@ The administrator password is not stored on disk; keep it safe.
 - **Two-node cluster has no failover.** Quorum is 2, so a single failure
   stops writes. Use three nodes.
 
-# Known limitations
+## Known limitations
 
-- Passwords are not stored on disk; log in again after a reboot.
-- Python 3.10 is end-of-life. This guide targets the Ubuntu 22.04
+See [Limitations](limitations.md) for the full list. In short:
+
+- Passwords are not stored in clear text (only a PBKDF2 hash is); log in again
+  after a daemon restart.
+- Python 3.10 is end-of-life; this guide targets the Ubuntu 22.04
   demonstration environment.
 - The admin panel is HTTPS-only and uses the same server certificate.
 - Versioning is `0.11.6`; this is not a 1.0 release.

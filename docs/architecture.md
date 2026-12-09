@@ -41,8 +41,10 @@ converts filesystem events into queue entries:
 - created and deleted directories become directory operations.
 
 Before an operation is executed, it is written to a SQLite outbox. If the
-client exits or the connection drops, pending operations are retried after
-restart. At startup the client reconciles the server manifest with the last
+connection drops, pending operations are retried while the process is running.
+After a restart, the client rebuilds its state through reconciliation rather
+than replaying the outbox. At startup the client reconciles the server manifest
+with the last
 known state and the local filesystem: it uploads new or locally modified files,
 downloads new or remotely modified files, applies tombstones, and preserves
 both versions when local and remote content changed. The watcher starts after
@@ -50,9 +52,10 @@ this reconciliation. The worker coalesces repeated events for the same path and
 waits for the file size and modification time to stabilize before uploading.
 
 `ClientSession` owns the TLS socket, buffered protocol reader, login,
-registration, manifest, upload, download, and password commands. `cli_fich.py`
-uses one session for the interactive login and `SyncWorker` opens a second
-authenticated session for background synchronization.
+registration, manifest, upload, download, and password commands. The daemon
+keeps a management session, a `SyncWorker` session, and a `RemoteWatcher`
+session; `cli_fich.py` talks to the daemon over local IPC, and `--foreground`
+uses a single `ClientSession`.
 
 ## Server
 
@@ -109,9 +112,10 @@ implementation.
 The primary plans each mutation as deterministic operations: file writes include
 the exact revision, hash, size, `mtime_ns`, conflict copy name, and base64 data.
 It broadcasts the operation to the secondaries over mutual TLS, waits for a
-2/3 quorum, appends the committed entry to its durable log, applies it locally,
-and sends `COMMIT`. Secondaries store proposals in their own log and apply only
-committed entries in order.
+majority of the cluster (the primary counts, so 2 of 3), appends the committed
+entry to its durable log, sends `COMMIT`, and then applies it locally.
+Secondaries store proposals in their own log and apply only committed entries
+in order.
 
 ```mermaid
 sequenceDiagram
@@ -123,10 +127,10 @@ sequenceDiagram
     P->>S2: RB(term, index, operation)
     P->>S3: RB(term, index, operation)
     S2-->>P: ACK
-    S3-->>P: ACK
-    P->>P: append commit + apply
+    P->>P: append commit
     P->>S2: COMMIT
     P->>S3: COMMIT
+    P->>P: apply
     P-->>C: OK<rev>
 ```
 
@@ -163,9 +167,24 @@ sequenceDiagram
     C->>S2: reconnect + login
 ```
 
-When a restarted node is behind, the leader compares `commit_index` during
-heartbeats and sends `SNAP`. The rejoining node imports the snapshot and resets
-its log to the snapshot term/index.
+When a restarted node is behind, the leader compares the node's `last_index`
+with its own `commit_index` during heartbeats and sends `SNAP` if the node
+lags. A node with a gap but a high `last_index` is not detected; the snapshot
+resets the node's log to the snapshot term/index.
+
+## Tombstones
+
+A tombstone is a manifest entry with `deleted=1`, an incremented revision and
+no data; it is not garbage-collected. Reconciliation deletes the local file
+when a tombstone arrives, unless the local file changed since the last known
+revision, in which case it is re-uploaded instead of deleted.
+
+## Client after failover
+
+When a mutation returns `ER13`, the client resolves the new primary through
+`PRIM` (using its seed endpoints), reconnects, re-authenticates, and retries
+the pending operation from the outbox. Notifications are re-subscribed on the
+new primary.
 
 ## Data flow
 
@@ -180,7 +199,7 @@ sequenceDiagram
     O->>S: UPLO + UPL2 + bytes (TLS)
     S->>S: Write temporary file
     S->>S: Atomic rename and metadata update
-    S-->>O: OK
+    S-->>O: OK<rev>
     O->>O: Acknowledge pending change
 ```
 

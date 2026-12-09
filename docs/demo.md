@@ -28,7 +28,7 @@ The script prints each milestone:
 2. start `server1` as primary;
 3. register `alice` and `bob`;
 4. start two synchronization workers;
-5. upload `docs/readme.txt` from alice;
+5. create and upload `docs/readme.txt` in alice's local folder;
 6. share `docs` with bob as `rw` and wait for his local copy;
 7. modify the shared file from bob and verify alice's server copy;
 8. compare the three state hashes;
@@ -78,16 +78,17 @@ https://localhost:50082/
 ```
 
 Log in as `sar` or `sza` using `APP_PASSWORD_SAR` / `APP_PASSWORD_SZA` from
-`.env`. The primary has write actions; secondary panels show status and redirect
-actions to the primary. `ALLOW_ADMIN_FAILOVER=1` exposes the demo step-down
-button.
+`.env` (both are empty by default, so set them first; otherwise no admin
+account exists). The primary has write actions; secondary panels show status and
+redirect actions to the primary. `ALLOW_ADMIN_FAILOVER=1` is the Compose default
+and exposes the demo step-down button.
 
 ## GUI demo
 
 The desktop client can be demonstrated on a graphical session:
 
 ```sh
-python gui_fich.py --config /tmp/cloudfs-demo/config.toml
+python gui_fich.py --config "$HOME/.config/cloudfs/config.toml"
 ```
 
 Register or log in, choose the local folder, and synchronize. Close the window

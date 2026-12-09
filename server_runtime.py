@@ -692,7 +692,7 @@ class ServerRuntime:
             logger.info("admin panel enabled on %s:%s", self.config.admin_host, self.config.admin_port)
 
     def serve_forever(self):
-        """Accept connections until :meth:`stop` is called."""
+        """Accept connections until `stop` is called."""
         self._replication_thread = threading.Thread(
             target=self.replication_server.serve_forever, daemon=True
         )
@@ -740,7 +740,7 @@ class ServerRuntime:
         leader = cluster.current_leader
         if leader is None and cluster.is_leader():
             leader = self.config.server_id
-        return {
+        status = {
             "server_id": self.config.server_id,
             "role": cluster.role,
             "term": self.log.term(),
@@ -759,6 +759,25 @@ class ServerRuntime:
             if self.admin_server is not None
             else None,
         }
+        peer_status = self.peer_status_text()
+        if peer_status:
+            status["peer_status"] = peer_status
+        return status
+
+    def peer_status_text(self):
+        """Summarise replication peer reachability for the admin panel."""
+        parts = []
+        for item in self.cluster.peer_health():
+            if item["ok"] is True:
+                state = "ok"
+            elif item["ok"] is False:
+                state = "unreachable ({})".format(item["error"])
+            else:
+                state = "not checked yet"
+            parts.append(
+                "{}@{}: {}".format(item["server_id"], item["address"], state)
+            )
+        return "; ".join(parts)
 
     def commit_operation(self, operation, origin_client_id=None):
         """Commit a deterministic operation through replication and local apply."""
