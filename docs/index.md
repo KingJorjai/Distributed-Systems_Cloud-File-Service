@@ -4,7 +4,7 @@ Automatic file synchronization from a local client folder to a multithreaded ser
 
 [Get started](quick-start.md){ .md-button .md-button--primary }
 [Explore the architecture](architecture.md){ .md-button }
-[Download offline kit (Ubuntu 22.04 x64)](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.6/CloudFS-Offline-0.11.6-linux-x64.zip){ .md-button }
+[Download offline kit (Ubuntu 22.04 x64)](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.7/CloudFS-Offline-0.11.7-linux-x64.zip){ .md-button }
 
 ## What it does
 

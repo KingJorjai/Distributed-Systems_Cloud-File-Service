@@ -17,10 +17,10 @@ Read Path A first: it explains the concepts that Path C relies on.
 
 ## What you receive
 
-- [CloudFS-Offline-0.11.6-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.6/CloudFS-Offline-0.11.6-linux-x64.zip) -
+- [CloudFS-Offline-0.11.7-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.7/CloudFS-Offline-0.11.7-linux-x64.zip) -
   the offline kit: the single `cloudfs` executable (server, client, setup and
   status), the packaging tools and this guide. Used by both paths. Its SHA256 is
-  listed in [SHA256SUMS](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.6/SHA256SUMS)
+  listed in [SHA256SUMS](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.7/SHA256SUMS)
   (and in [offline-kit.md](offline-kit.md)).
 
 The single `cloudfs` executable runs as `cloudfs server`, `cloudfs client`
@@ -68,10 +68,10 @@ This path uses the offline kit. No root access, no systemd, no Internet.
 ## A.1 Extract
 
 Download the ZIP from the [latest release](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases)
-(direct link: [CloudFS-Offline-0.11.6-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.6/CloudFS-Offline-0.11.6-linux-x64.zip)), then:
+(direct link: [CloudFS-Offline-0.11.7-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.7/CloudFS-Offline-0.11.7-linux-x64.zip)), then:
 
 ```sh
-unzip CloudFS-Offline-0.11.6-linux-x64.zip -d ~
+unzip CloudFS-Offline-0.11.7-linux-x64.zip -d ~
 cd ~/CloudFS
 ```
 
@@ -101,7 +101,7 @@ afterwards.
 Expected output:
 
 ```text
-TLS server 0.11.6 listening on port 50012 (role primary).
+TLS server 0.11.7 listening on port 50012 (role primary).
 ```
 
 ![Server started](assets/lab/03-server-start.png)
@@ -184,7 +184,7 @@ use any node as a seed.
 ## C.2 Generate the cluster bundle (once, on any machine)
 
 ```sh
-unzip -o CloudFS-Offline-0.11.6-linux-x64.zip -d ~
+unzip -o CloudFS-Offline-0.11.7-linux-x64.zip -d ~
 cd ~/CloudFS
 ./cloudfs setup --cluster 192.168.1.101,192.168.1.102,192.168.1.103
 ```
@@ -253,9 +253,9 @@ cd ~/CloudFS
 Expected output:
 
 ```text
-TLS server 0.11.6 listening on port 50012 (role primary).
-TLS server 0.11.6 listening on port 50012 (role secondary).
-TLS server 0.11.6 listening on port 50012 (role secondary).
+TLS server 0.11.7 listening on port 50012 (role primary).
+TLS server 0.11.7 listening on port 50012 (role secondary).
+TLS server 0.11.7 listening on port 50012 (role secondary).
 ```
 
 ![Server 1 startup](assets/lab/08-server1.png)
@@ -495,4 +495,4 @@ See [Limitations](limitations.md) for the full list. In short:
 - Python 3.10 is end-of-life; this guide targets the Ubuntu 22.04
   demonstration environment.
 - The admin panel is HTTPS-only and uses the same server certificate.
-- Versioning is `0.11.6`; this is not a 1.0 release.
+- Versioning is `0.11.7`; this is not a 1.0 release.

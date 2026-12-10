@@ -9,8 +9,8 @@ server and desktop client. It needs no Internet and no Python installation.
 Download the ready-made offline kit for Ubuntu 22.04 (Linux x64) from the
 latest release:
 
-- [CloudFS-Offline-0.11.6-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.6/CloudFS-Offline-0.11.6-linux-x64.zip) (about 13.5 MB)
-- [SHA256SUMS](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.6/SHA256SUMS) — expected SHA256 for the ZIP: `7c326d5ee7868345836268f0bb8725b761a9826ab2a0e5a518f37ae0364c478b`
+- [CloudFS-Offline-0.11.7-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.7/CloudFS-Offline-0.11.7-linux-x64.zip) (about 13.5 MB)
+- [SHA256SUMS](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.7/SHA256SUMS) — checksums for every asset in the release
 - [All releases](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases)
 
 Building from source is only needed if you want to change the kit; see below.
@@ -22,7 +22,7 @@ scripts/build_demo_bundles.sh
 scripts/build_offline_kit.sh
 ```
 
-The result is `demo/CloudFS-Offline-0.11.6-linux-x64.zip`.
+The result is `demo/CloudFS-Offline-0.11.7-linux-x64.zip`.
 
 ## What it contains
 
@@ -91,10 +91,8 @@ no primary is known.
 
 ## Cluster on one machine
 
-!!! warning
-    The `--local` flag is not present in the published v0.11.6 kit. It is
-    available in builds that include the same-machine cluster support; until
-    then, run the three nodes on three machines (see Installation, Path C).
+All three nodes run on this machine with distinct ports. No warning is needed:
+the published kit includes `--local`.
 
 ```sh
 ./cloudfs setup --cluster localhost,localhost,localhost --local

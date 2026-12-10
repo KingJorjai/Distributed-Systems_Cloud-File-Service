@@ -124,8 +124,10 @@ jobs:
           for bin in release/*/cloud-file-*; do
             [ -f "$bin" ] || continue
             echo "== $bin"
-            if ldd "$bin" | grep -q "not found"; then
-              ldd "$bin" | grep "not found"; exit 1
+            missing=$(ldd "$bin" | grep "not found" || true)
+            if [ -n "$missing" ]; then
+              echo "$missing"
+              exit 1
             fi
           done
           echo "Dynamic linkage OK"
@@ -275,7 +277,7 @@ jobs:
 
       - name: Generate checksums
         working-directory: release-assets
-        run: sha256sum * > SHA256SUMS
+        run: sha256sum ./* > SHA256SUMS
 
       - name: Publish release assets
         env:

@@ -1,7 +1,7 @@
 # Quick Start
 
 Looking for a ready-to-run kit? Download
-[CloudFS-Offline-0.11.6-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.6/CloudFS-Offline-0.11.6-linux-x64.zip)
+[CloudFS-Offline-0.11.7-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.7/CloudFS-Offline-0.11.7-linux-x64.zip)
 (13.5 MB, Ubuntu 22.04 x64) or see the [Offline Kit](offline-kit.md) and the
 [Installation guide](installation.md). This page covers running from source.
 

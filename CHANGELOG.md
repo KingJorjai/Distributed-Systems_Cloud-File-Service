@@ -10,7 +10,7 @@ All notable changes are recorded here. The project uses `MAJOR.MINOR.PATCH`:
 Build metadata is kept outside Git tags, for example
 `cloud-file-service-...-v0.11.3-build.42.zip`.
 
-## [Unreleased]
+## [0.11.7] - 2026-12-10
 
 - Cluster setup now writes one shared `cluster_token` to every node. The
   released 0.11.6/0.12.0 kits generated a different token per node, so all
@@ -24,8 +24,11 @@ Build metadata is kept outside Git tags, for example
   the admin panel shows a `peer_status` row.
 - Three-machine clusters honour `--port`, `--replication-port` and
   `--admin-port`; setup prints the required ports and startup commands.
-- Documentation: corrected cluster paths, required firewall ports and a
-  no-primary troubleshooting procedure.
+- Documentation: corrected cluster paths, required firewall ports, a
+  no-primary troubleshooting procedure and a full walkthrough screenshot
+  refresh.
+- CI: fix shellcheck warnings in the release workflow and make the Windows test
+  suite pass again (path canonicalisation and peer-error assertions).
 
 ## [0.11.6] - 2026-12-04
 

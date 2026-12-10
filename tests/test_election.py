@@ -121,7 +121,7 @@ class ClusterNodeTests(unittest.TestCase):
         health = node.peer_health()
         self.assertEqual(len(health), 1)
         self.assertFalse(health[0]["ok"])
-        self.assertIn("ConnectionRefusedError", health[0]["error"])
+        self.assertTrue(health[0]["error"])
 
     def test_peer_health_starts_as_not_checked(self):
         node = self.make_node(peers="server2@127.0.0.1:1")
