@@ -89,17 +89,18 @@ class LoadConfigTests(unittest.TestCase):
                 store.close()
 
     def test_reads_tls_and_state_settings(self):
+        state_dir = (Path(tempfile.gettempdir()) / "cloudfs-state").as_posix()
         path = self.write_config(
             '[client]\n'
             'tls_ca_file = "ca.crt"\n'
             'tls_server_name = "cloud.example"\n'
-            'state_dir = "/tmp/cloudfs-state"\n'
+            'state_dir = "{}"\n'
             '\n[server]\n'
             'host = "127.0.0.1"\n'
             'tls_cert_file = "server.crt"\n'
             'tls_key_file = "server.key"\n'
             'tls_ca_file = "ca.crt"\n'
-            'registration_enabled = false\n'
+            'registration_enabled = false\n'.format(state_dir)
         )
 
         with patch.dict(os.environ, {}, clear=True):
@@ -110,7 +111,7 @@ class LoadConfigTests(unittest.TestCase):
             str((Path(path).parent / "ca.crt").resolve()),
         )
         self.assertEqual(config.client.tls_server_name, "cloud.example")
-        self.assertEqual(config.client.state_dir, "/tmp/cloudfs-state")
+        self.assertEqual(config.client.state_dir, state_dir)
         self.assertEqual(config.server.host, "127.0.0.1")
         self.assertFalse(config.server.registration_enabled)
 
