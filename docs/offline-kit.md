@@ -9,8 +9,8 @@ server and desktop client. It needs no Internet and no Python installation.
 Download the ready-made offline kit for Ubuntu 22.04 (Linux x64) from the
 latest release:
 
-- [CloudFS-Offline-0.11.7-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.7/CloudFS-Offline-0.11.7-linux-x64.zip) (about 13.5 MB)
-- [SHA256SUMS](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.7/SHA256SUMS) — checksums for every asset in the release
+- [CloudFS-Offline-0.11.8-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.8/CloudFS-Offline-0.11.8-linux-x64.zip) (about 13.5 MB)
+- [SHA256SUMS](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.8/SHA256SUMS) — checksums for every asset in the release
 - [All releases](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases)
 
 Building from source is only needed if you want to change the kit; see below.
@@ -22,7 +22,7 @@ scripts/build_demo_bundles.sh
 scripts/build_offline_kit.sh
 ```
 
-The result is `demo/CloudFS-Offline-0.11.7-linux-x64.zip`.
+The result is `demo/CloudFS-Offline-0.11.8-linux-x64.zip`.
 
 ## What it contains
 
@@ -76,18 +76,23 @@ needs the `cloudfs` binary and `_internal/`; the client needs its own copy
 of the kit plus `certs/ca.crt` (see [Installation](installation.md),
 Path C, steps C.3-C.6).
 
-Every machine must accept the other nodes on the client port (`50012`), the
-replication port (`60012`) and the admin port (`50080`):
+Every server takes three consecutive ports (client, replication, admin) and
+each following node takes the next three, all inside 50000-50100. With the
+default `--base-port 50000`, server1 uses 50000/50001/50002, server2 uses
+50003/50004/50005 and server3 uses 50006/50007/50008. Open each node's three
+ports on its machine:
 
 ```sh
-sudo ufw allow 50012/tcp
-sudo ufw allow 60012/tcp
-sudo ufw allow 50080/tcp
+sudo ufw allow 50000/tcp
+sudo ufw allow 50001/tcp
+sudo ufw allow 50002/tcp
 ```
 
-`60012` carries heartbeats, votes and replication. If it is blocked, no node can
+The replication port carries heartbeats, votes and replication. If it is
+blocked (as the old 60000-range port is on the laboratory network), no node can
 become primary: all three stay in `candidate` and the admin panel reports that
-no primary is known.
+no primary is known. Do not move one port by editing a single field of
+`config.toml`; regenerate with `--base-port <n>` and redistribute the bundle.
 
 ## Cluster on one machine
 
@@ -98,8 +103,9 @@ the published kit includes `--local`.
 ./cloudfs setup --cluster localhost,localhost,localhost --local
 ```
 
-This creates three nodes on `localhost` with distinct ports (50012/50013/50014,
-60012/60013/60014, 50080/50081/50082). Start each node in a separate terminal, from the kit root:
+This creates three nodes on `localhost`; each takes the next three ports
+(50000/50001/50002, 50003/50004/50005, 50006/50007/50008 with the default
+base). Start each node in a separate terminal, from the kit root:
 
 ```sh
 ./cloudfs server --config cluster/server1/config.toml
@@ -107,7 +113,7 @@ This creates three nodes on `localhost` with distinct ports (50012/50013/50014,
 ./cloudfs server --config cluster/server3/config.toml
 ```
 
-The shared client config points at the primary on `127.0.0.1:50012`.
+The shared client config points at the primary on `127.0.0.1:50000`.
 
 For a three-machine cluster instead, see [Installation](installation.md)
 (Path C) and use `./cloudfs setup --cluster <ip1>,<ip2>,<ip3>`.

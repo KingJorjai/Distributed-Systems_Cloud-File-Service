@@ -10,6 +10,21 @@ All notable changes are recorded here. The project uses `MAJOR.MINOR.PATCH`:
 Build metadata is kept outside Git tags, for example
 `cloud-file-service-...-v0.11.3-build.42.zip`.
 
+## [0.11.8] - 2026-12-11
+
+- `cloudfs setup` now allocates ports in blocks of three consecutive ports per
+  server (client, replication, admin) from `--base-port`, by default 50000.
+  Every generated port stays inside the 50000-50100 range that the laboratory
+  network allows, so the replication port no longer needs the blocked 60012.
+  The next node takes the next three ports; this also makes the same-machine
+  (`--local`) layout use exactly the same scheme as a three-machine cluster.
+- In cluster mode the port flags are `--base-port` only; passing
+  `--port`/`--replication-port`/`--admin-port` with `--cluster` is rejected
+  with a clear error instead of silently generating inconsistent configs.
+  Editing one port field by hand in a generated `config.toml` breaks peer
+  addressing; regenerate the bundle with `setup` instead.
+- `scripts/demo_lan_config.py` uses the same three-port blocks by default.
+
 ## [0.11.7] - 2026-12-10
 
 - Cluster setup now writes one shared `cluster_token` to every node. The

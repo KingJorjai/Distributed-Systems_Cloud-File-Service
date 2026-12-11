@@ -80,14 +80,63 @@ class DemoLanConfigTests(unittest.TestCase):
                 (Path(directory) / "client-alice" / "run-client-cli.sh").is_file()
             )
 
-    def test_rejects_duplicate_addresses(self):
+    def test_default_ports_form_consecutive_blocks_per_server(self):
         with tempfile.TemporaryDirectory() as directory:
             result = self.run_generator(
                 directory,
                 "--server",
                 "server1@10.0.0.101",
                 "--server",
-                "server2@10.0.0.101",
+                "server2@10.0.0.102",
+                "--server",
+                "server3@10.0.0.103",
+                "--client",
+                "alice@10.0.0.111",
+                "--output",
+                directory,
+                "--no-certs",
+                "--token",
+                "test-token",
+                "--admin-password",
+                "test-admin",
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+            expected = [(50000, 50001, 50002), (50003, 50004, 50005), (50006, 50007, 50008)]
+            for index, ports in enumerate(expected, start=1):
+                config = _read_toml(
+                    Path(directory) / "server-server{}".format(index) / "config.toml"
+                )["server"]
+                self.assertEqual(
+                    (config["port"], config["replication_port"], config["admin_port"]),
+                    ports,
+                )
+
+    def test_rejects_out_of_range_base_port(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = self.run_generator(
+                directory,
+                "--server",
+                "server1@10.0.0.101",
+                "--client",
+                "alice@10.0.0.111",
+                "--output",
+                directory,
+                "--no-certs",
+                "--base-port",
+                "49999",
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("--base-port", result.stderr)
+
+    def test_rejects_duplicate_addresses(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = self.run_generator(
+                directory,
+                "--server",
+                "server1@10.0.0.101:50012:60012:50080",
+                "--server",
+                "server2@10.0.0.101:50012:60012:50080",
                 "--client",
                 "alice@10.0.0.111",
                 "--output",

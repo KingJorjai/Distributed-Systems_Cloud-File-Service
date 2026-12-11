@@ -17,10 +17,10 @@ Read Path A first: it explains the concepts that Path C relies on.
 
 ## What you receive
 
-- [CloudFS-Offline-0.11.7-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.7/CloudFS-Offline-0.11.7-linux-x64.zip) -
+- [CloudFS-Offline-0.11.8-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.8/CloudFS-Offline-0.11.8-linux-x64.zip) -
   the offline kit: the single `cloudfs` executable (server, client, setup and
   status), the packaging tools and this guide. Used by both paths. Its SHA256 is
-  listed in [SHA256SUMS](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.7/SHA256SUMS)
+  listed in [SHA256SUMS](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.8/SHA256SUMS)
   (and in [offline-kit.md](offline-kit.md)).
 
 The single `cloudfs` executable runs as `cloudfs server`, `cloudfs client`
@@ -68,10 +68,10 @@ This path uses the offline kit. No root access, no systemd, no Internet.
 ## A.1 Extract
 
 Download the ZIP from the [latest release](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases)
-(direct link: [CloudFS-Offline-0.11.7-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.7/CloudFS-Offline-0.11.7-linux-x64.zip)), then:
+(direct link: [CloudFS-Offline-0.11.8-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.8/CloudFS-Offline-0.11.8-linux-x64.zip)), then:
 
 ```sh
-unzip CloudFS-Offline-0.11.7-linux-x64.zip -d ~
+unzip CloudFS-Offline-0.11.8-linux-x64.zip -d ~
 cd ~/CloudFS
 ```
 
@@ -101,7 +101,7 @@ afterwards.
 Expected output:
 
 ```text
-TLS server 0.11.7 listening on port 50012 (role primary).
+TLS server 0.11.8 listening on port 50000 (role primary).
 ```
 
 ![Server started](assets/lab/03-server-start.png)
@@ -123,7 +123,8 @@ register a new account if registration is enabled.
 
 ## A.5 Open the admin panel
 
-Open `https://localhost:50080/` in a browser. Your browser warns about the
+Open `https://localhost:50002/` in a browser. (`setup` gives the server the
+first three-port block, 50000-50002.) Your browser warns about the
 private CA. Two options:
 
 - **Accept the warning once:** Advanced → Proceed to localhost.
@@ -148,7 +149,7 @@ Expected (the address is the one printed by `setup`):
 
 ```text
 Token:     0123456789ab
-PRIM:      OK192.168.1.20:50012
+PRIM:      OK192.168.1.20:50000
 Panel:     HTTP 303 See Other
 ```
 
@@ -174,17 +175,20 @@ different machines with fixed IP addresses.
 
 | Node | Address | Client port | Replication port | Admin port |
 | --- | --- | --- | --- | --- |
-| `server1` | `192.168.1.101` | `50012` | `60012` | `50080` |
-| `server2` | `192.168.1.102` | `50012` | `60012` | `50080` |
-| `server3` | `192.168.1.103` | `50012` | `60012` | `50080` |
+| `server1` | `192.168.1.101` | `50000` | `50001` | `50002` |
+| `server2` | `192.168.1.102` | `50003` | `50004` | `50005` |
+| `server3` | `192.168.1.103` | `50006` | `50007` | `50008` |
 
-Every node uses the same ports because each runs on its own machine. Clients
-use any node as a seed.
+Every server takes three consecutive ports (client, replication, admin) and
+each following node takes the next three, all inside the laboratory range
+50000-50100. Change the start of the range with `--base-port` (default
+`50000`) if a different block is free on your machines. Clients use any node
+as a seed.
 
 ## C.2 Generate the cluster bundle (once, on any machine)
 
 ```sh
-unzip -o CloudFS-Offline-0.11.7-linux-x64.zip -d ~
+unzip -o CloudFS-Offline-0.11.8-linux-x64.zip -d ~
 cd ~/CloudFS
 ./cloudfs setup --cluster 192.168.1.101,192.168.1.102,192.168.1.103
 ```
@@ -218,19 +222,28 @@ On `server1` the folder is already at `~/CloudFS/cluster`.
 
 ### C.3.1 Open the ports between nodes
 
-The three nodes must accept each other on the client port (`50012`), the
-replication port (`60012`) and the admin port (`50080`). With `ufw`:
+Each machine must accept the other nodes on **its own three ports** from the
+table above. For server1 that is client `50000`, replication `50001` and admin
+`50002`:
 
 ```sh
-sudo ufw allow 50012/tcp
-sudo ufw allow 60012/tcp
-sudo ufw allow 50080/tcp
+sudo ufw allow 50000/tcp
+sudo ufw allow 50001/tcp
+sudo ufw allow 50002/tcp
 ```
 
-If the laboratory network filters traffic, ask for `60012/tcp` to be allowed
-between the three machines. Without the replication port the nodes cannot vote:
-all of them stay in `candidate`, the term keeps increasing, and the admin panel
-shows no primary (and cannot create users).
+Repeat with `50003-50005` on server2's machine and `50006-50008` on server3's.
+Every generated port stays inside 50000-50100, which the laboratory network
+allows; the old replication port in the 60000 range is not reachable there.
+Without the replication port the nodes cannot vote: all of them stay in
+`candidate` and the admin panel shows no primary (and cannot create users).
+
+!!! warning
+    Do not move a single port by editing one field of `config.toml`. A port
+    appears as the node's own listener (`port`/`replication_port`/`admin_port`)
+    **and** inside the other nodes' `peers`, `primary`, `client_addresses` and
+    `admin_addresses`. Change the block with `setup ... --base-port <n>` and
+    redistribute the whole bundle instead.
 
 ## C.4 Start the servers
 
@@ -253,9 +266,9 @@ cd ~/CloudFS
 Expected output:
 
 ```text
-TLS server 0.11.7 listening on port 50012 (role primary).
-TLS server 0.11.7 listening on port 50012 (role secondary).
-TLS server 0.11.7 listening on port 50012 (role secondary).
+TLS server 0.11.8 listening on port 50000 (role primary).
+TLS server 0.11.8 listening on port 50003 (role secondary).
+TLS server 0.11.8 listening on port 50006 (role secondary).
 ```
 
 ![Server 1 startup](assets/lab/08-server1.png)
@@ -269,12 +282,12 @@ On each client machine, extract the kit and create `config/client.toml`:
 ```toml
 [client]
 server = "192.168.1.101"
-port = 50012
+port = 50000
 local_path = "../client_files"
 tls_ca_file = "../certs/ca.crt"
 tls_server_name = ""
 state_dir = "../state"
-peers = "192.168.1.101:50012,192.168.1.102:50012,192.168.1.103:50012"
+peers = "192.168.1.101:50000,192.168.1.102:50003,192.168.1.103:50006"
 ```
 
 Relative paths are resolved against the directory that contains `config.toml`
@@ -306,15 +319,15 @@ From the kit root, point at any node:
 ```
 
 Expected output: `Token:` (identical on all three nodes), `PRIM:` pointing at
-the current primary and one `Peer:      serverN@...:60012 OK` line per peer.
+the current primary and one `Peer:      serverN@...:<replication port> OK` line per peer.
 For example:
 
 ```text
 Token:     0123456789ab
-PRIM:      OK192.168.1.101:50012
+PRIM:      OK192.168.1.101:50000
 Panel:     HTTP 303 See Other
-Peer:      server2@192.168.1.102:60012 OK
-Peer:      server3@192.168.1.103:60012 OK
+Peer:      server2@192.168.1.102:50004 OK
+Peer:      server3@192.168.1.103:50007 OK
 ```
 
 A `Peer: ... FAILED` line means the replication port is blocked or the
@@ -328,12 +341,12 @@ A `Peer: ... FAILED` line means the replication port is blocked or the
 From any machine:
 
 ```sh
-timeout 3 bash -c "printf 'PRIM\\r\\n' | openssl s_client -quiet -connect 192.168.1.101:50012 -CAfile certs/ca.crt" 2>/dev/null
+timeout 3 bash -c "printf 'PRIM\\r\\n' | openssl s_client -quiet -connect 192.168.1.101:50000 -CAfile certs/ca.crt" 2>/dev/null
 ```
 
-Expected: `OK192.168.1.101:50012`.
+Expected: `OK192.168.1.101:50000`.
 
-Admin panel: open `https://192.168.1.101:50080/` in a browser. The browser
+Admin panel: open `https://192.168.1.101:50002/` in a browser. The browser
 warns about the private CA. Import `certs/ca.crt` (see Path A, section A.5)
 or accept the warning once.
 
@@ -357,7 +370,7 @@ When everything works, you should see:
 - `./cloudfs status --config cluster/serverN/config.toml` on any node shows the
   same `Token:` fingerprint, a `PRIM:` line pointing at the current primary,
   `Panel: HTTP 303 See Other` and every `Peer:` line `OK`.
-- The admin panel at `https://192.168.1.101:50080/` shows the local node's
+- The admin panel at `https://192.168.1.101:50002/` shows the local node's
   role and term, the commit index, the peer list and the current primary
   (`server1`).
 - A file created in `client_files/` on one client appears under
@@ -379,13 +392,13 @@ Run these checks from any machine after installation.
 Ports are listening:
 
 ```sh
-ss -tlnp | grep -E ':(50012|60012|50080)'
+ss -tlnp | grep -E ':(5000[0-8]|5009[0-9]|50100)'
 ```
 
 TLS handshake and certificate:
 
 ```sh
-openssl s_client -connect 192.168.1.101:50012 -CAfile certs/ca.crt -brief </dev/null
+openssl s_client -connect 192.168.1.101:50000 -CAfile certs/ca.crt -brief </dev/null
 ```
 
 Expected: `Verification: OK` and `Protocol: TLSv1.3`.
@@ -393,15 +406,15 @@ Expected: `Verification: OK` and `Protocol: TLSv1.3`.
 Ask the cluster who the primary is:
 
 ```sh
-printf 'PRIM\r\n' | openssl s_client -quiet -connect 192.168.1.101:50012 -CAfile certs/ca.crt 2>/dev/null
+printf 'PRIM\r\n' | openssl s_client -quiet -connect 192.168.1.101:50000 -CAfile certs/ca.crt 2>/dev/null
 ```
 
-Expected: `OK192.168.1.101:50012`.
+Expected: `OK192.168.1.101:50000`.
 
 Admin panel responds (a GET to `/` redirects to login with 303):
 
 ```sh
-curl --cacert certs/ca.crt -s -o /dev/null -w '%{http_code}\n' https://192.168.1.101:50080/healthz
+curl --cacert certs/ca.crt -s -o /dev/null -w '%{http_code}\n' https://192.168.1.101:50002/healthz
 ```
 
 Expected: `200`.
@@ -468,9 +481,13 @@ The administrator password is not stored on disk; keep it safe.
   copy the `cluster_token` from `server1` into the other two `config.toml`
   files and restart all three servers. If the fingerprints match, check the
   `Peer:` lines: every peer must be `OK`. If one says `FAILED (timed out)`,
-  open `60012/tcp` (or the configured `--replication-port`) between the three
+  open each node's three generated ports (50000-50100, see `--base-port`) between the three
   machines. The server log prints the rejected peer and
   `cluster_token_mismatch`, and the admin panel shows a `peer_status` row.
+- **Moved one port by hand and the cluster died.** A port lives both in the
+  node's own `port`/`replication_port`/`admin_port` and in every other node's
+  `peers`/`primary`/`client_addresses`/`admin_addresses`. Regenerate with
+  `setup --cluster ... --base-port <n>` and redistribute all node directories.
 - **Files copied directly into `data/<user>/` do not replicate.** Uploads go
   through the client protocol, which records the file metadata; use the desktop
   client instead of copying files into the server directory.
@@ -495,4 +512,4 @@ See [Limitations](limitations.md) for the full list. In short:
 - Python 3.10 is end-of-life; this guide targets the Ubuntu 22.04
   demonstration environment.
 - The admin panel is HTTPS-only and uses the same server certificate.
-- Versioning is `0.11.7`; this is not a 1.0 release.
+- Versioning is `0.11.8`; this is not a 1.0 release.

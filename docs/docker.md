@@ -84,11 +84,11 @@ docker compose -f compose.yaml -f compose.registry.yaml up -d server1 server2 se
 docker compose -f compose.yaml -f compose.registry.yaml run --rm client
 ```
 
-Version tags such as `v0.11.7` are also published when pushed to GitHub.
+Version tags such as `v0.11.8` are also published when pushed to GitHub.
 
 ## Downloadable standalone bundles
 
-Pushing a tag such as `v0.11.7` also creates a GitHub Release with independent
+Pushing a tag such as `v0.11.8` also creates a GitHub Release with independent
 server and client bundles for Windows x64 and Linux x64. Each bundle contains
 the application executable, its Python runtime and dependencies,
 `config.toml.example`, a short README, and an empty data directory.
@@ -99,12 +99,12 @@ component, extract it, configure the environment variables or TOML file, and
 run the executable from the extracted directory:
 
 ```text
-cloud-file-service-server-windows-x64-v0.11.7-build.<run>.zip
-cloud-file-service-client-windows-x64-v0.11.7-build.<run>.zip
-cloud-file-service-client-gui-windows-x64-v0.11.7-build.<run>.zip
-cloud-file-service-server-linux-x64-v0.11.7-build.<run>.tar.gz
-cloud-file-service-client-linux-x64-v0.11.7-build.<run>.tar.gz
-cloud-file-service-client-gui-linux-x64-v0.11.7-build.<run>.tar.gz
+cloud-file-service-server-windows-x64-v0.11.8-build.<run>.zip
+cloud-file-service-client-windows-x64-v0.11.8-build.<run>.zip
+cloud-file-service-client-gui-windows-x64-v0.11.8-build.<run>.zip
+cloud-file-service-server-linux-x64-v0.11.8-build.<run>.tar.gz
+cloud-file-service-client-linux-x64-v0.11.8-build.<run>.tar.gz
+cloud-file-service-client-gui-linux-x64-v0.11.8-build.<run>.tar.gz
 ```
 
 The release also contains `SHA256SUMS`, a Compose package, and the offline kit

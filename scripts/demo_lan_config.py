@@ -12,9 +12,30 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_CLIENT_PORT = 50012
-DEFAULT_REPLICATION_PORT = 60012
-DEFAULT_ADMIN_PORT = 50080
+PORT_RANGE_MIN = 50000
+PORT_RANGE_MAX = 50100
+PORTS_PER_NODE = 3
+DEFAULT_BASE_PORT = 50000
+DEFAULT_CLIENT_PORT = DEFAULT_BASE_PORT
+DEFAULT_REPLICATION_PORT = DEFAULT_BASE_PORT + 1
+DEFAULT_ADMIN_PORT = DEFAULT_BASE_PORT + 2
+
+
+def _node_ports(base_port, index):
+    start = base_port + PORTS_PER_NODE * index
+    return (start, start + 1, start + 2)
+
+
+def _validate_base_port(base_port, node_count=1):
+    if isinstance(base_port, bool) or not isinstance(base_port, int):
+        raise ValueError("--base-port must be an integer.")
+    last_port = base_port + PORTS_PER_NODE * node_count - 1
+    if base_port < PORT_RANGE_MIN or last_port > PORT_RANGE_MAX:
+        raise ValueError(
+            "--base-port {} is out of range for {} node(s): generated ports "
+            "must stay within {}-{}.".format(base_port, node_count, PORT_RANGE_MIN, PORT_RANGE_MAX)
+        )
+    return base_port
 
 
 @dataclass(frozen=True)
@@ -42,8 +63,12 @@ def _port(value, label):
     return port
 
 
-def parse_server_spec(value):
-    """Parse ``id@host[:client[:replication[:admin]]]``."""
+def parse_server_spec(value, index=0, base_port=DEFAULT_BASE_PORT):
+    """Parse ``id@host[:client[:replication[:admin]]]``.
+
+    Ports that are omitted come from the node's three-port block starting at
+    ``base_port + 3 * index``.
+    """
     server_id, separator, rest = value.partition("@")
     if not separator or not server_id or not rest:
         raise ValueError(
@@ -55,7 +80,7 @@ def parse_server_spec(value):
     if len(parts) > 4 or not parts[0]:
         raise ValueError("Invalid server address: {}".format(value))
     host = parts[0]
-    ports = [DEFAULT_CLIENT_PORT, DEFAULT_REPLICATION_PORT, DEFAULT_ADMIN_PORT]
+    ports = list(_node_ports(base_port, index))
     for index, raw in enumerate(parts[1:]):
         if raw:
             ports[index] = _port(raw, "server port")
@@ -74,8 +99,12 @@ def parse_client_spec(value):
     return ClientSpec(name, host)
 
 
-def parse_server_specs(values):
-    servers = [parse_server_spec(value) for value in values]
+def parse_server_specs(values, base_port=DEFAULT_BASE_PORT):
+    _validate_base_port(base_port, max(1, len(values)))
+    servers = [
+        parse_server_spec(value, index=index, base_port=base_port)
+        for index, value in enumerate(values)
+    ]
     if not servers:
         raise ValueError("At least one server is required.")
     ids = set()
@@ -507,6 +536,9 @@ def main(argv=None):
         help="name@host (host is for the runbook)",
     )
     parser.add_argument("--output", type=Path, default=Path("demo/lan"))
+    parser.add_argument("--base-port", type=int, default=DEFAULT_BASE_PORT,
+                        help="First port (50000-50100) for servers without explicit ports; "
+                             "each server takes the next three consecutive ports.")
     parser.add_argument("--token", default=None)
     parser.add_argument("--admin-password", default=None)
     parser.add_argument("--extra-cert-host", action="append", default=[])
@@ -516,7 +548,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     try:
-        servers = parse_server_specs(args.servers)
+        servers = parse_server_specs(args.servers, base_port=args.base_port)
         clients = parse_client_specs(args.clients)
         output = Path(args.output)
         if output.exists() and any(output.iterdir()) and not args.force:
