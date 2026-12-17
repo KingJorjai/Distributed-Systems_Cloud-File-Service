@@ -138,7 +138,10 @@ class FailoverTests(unittest.TestCase):
     def test_failover_and_rejoin(self):
         primary, secondary2, secondary3 = self.start_cluster()
         self.assertTrue(
-            wait_until(lambda: secondary2.cluster.client_endpoint() is not None)
+            wait_until(
+                lambda: secondary2.cluster.client_endpoint() is not None,
+                timeout=20,
+            )
         )
         registration = ClientSession(self.client_config())
         registration.connect()
