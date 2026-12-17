@@ -59,7 +59,7 @@ class MainConfigTests(unittest.TestCase):
                 captured["config_file"],
                 str((Path(caller) / "cluster" / "server2" / "config.toml").resolve()),
             )
-            self.assertEqual(captured["cwd"], Path(exe).resolve())
+            self.assertEqual(Path(captured["cwd"]).resolve(), Path(exe).resolve())
 
 
 if __name__ == "__main__":

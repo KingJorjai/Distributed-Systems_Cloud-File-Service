@@ -1,6 +1,7 @@
 import argparse
 import contextlib
 import io
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -184,6 +185,7 @@ class ClusterSetupTests(unittest.TestCase):
             readme = (root / "cluster" / "README.txt").read_text(encoding="utf-8")
             self.assertIn("cluster/serverN/client.toml", readme)
 
+    @unittest.skipIf(os.name == "nt", "Windows has no POSIX file modes")
     def test_node_private_keys_are_owner_only(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

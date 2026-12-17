@@ -1,5 +1,6 @@
 import contextlib
 import io
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -21,7 +22,8 @@ class DoctorTests(unittest.TestCase):
 
         text = output.getvalue()
         self.assertEqual(code, 1)  # nothing is listening yet: PRIM fails
-        self.assertIn("[OK] private key mode: 600", text)
+        if os.name != "nt":
+            self.assertIn("[OK] private key mode: 600", text)
         self.assertIn("[OK] certificate:", text)
         self.assertIn("[FAIL] PRIM:", text)
 

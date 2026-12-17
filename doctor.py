@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import socket
 import sys
 from pathlib import Path
@@ -42,7 +43,8 @@ def check_tls_files(server):
         else:
             _report("FAIL", label, "missing: {}".format(path))
     key = Path(server.tls_key_file)
-    if key.is_file():
+    if key.is_file() and os.name != "nt":
+        # Windows has no POSIX modes; its protection comes from ACLs.
         mode = key.stat().st_mode & 0o777
         if mode == 0o600:
             _report("OK", "private key mode", "600")
