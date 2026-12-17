@@ -84,7 +84,9 @@ class MainConfigTests(unittest.TestCase):
 
         self.assertEqual(code, 2)
         self.assertIn("configuration file not found", stderr.getvalue())
-        self.assertIn(str(missing), stderr.getvalue())
+        # --config is resolved, so compare the resolved path: on Windows
+        # TemporaryDirectory may hand out an 8.3 short name.
+        self.assertIn(str(missing.resolve()), stderr.getvalue())
         self.assertNotIn("Traceback", stderr.getvalue())
 
 
