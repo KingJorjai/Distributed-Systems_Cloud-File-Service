@@ -170,8 +170,26 @@ jobs:
             cp "$source" "$target"
           done
 
+      - name: Upload bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle-linux-x64
+          path: release-assets/*
+          if-no-files-found: error
+
+  publish-linux:
+    name: Publish Linux bundles
+    needs: build-linux
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download bundles
+        uses: actions/download-artifact@v4
+        with:
+          name: bundle-linux-x64
+          path: release-assets
+
       - name: Publish bundles to the release
-        run: gh release upload "$RELEASE_TAG" release-assets/* --clobber
+        run: gh release upload "$RELEASE_TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
 
   kit:
     name: Build offline kit (linux-x64)
@@ -280,7 +298,7 @@ jobs:
 
   finalize:
     name: Finalize GitHub Release
-    needs: [build-windows, build-linux, kit, compose]
+    needs: [build-windows, publish-linux, kit, compose]
     runs-on: ubuntu-latest
     steps:
       - name: Download published assets
