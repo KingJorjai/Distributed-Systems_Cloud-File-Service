@@ -154,46 +154,60 @@ admin_session_timeout = 3600.0
             if p.poll() is not None:
                 raise RuntimeError("server{} exited early (code {})".format(i, p.returncode))
 
-        # 4. PRIM should report primary on port 50012
-        print("== PRIM (initial) ==")
-        prim = _prim("127.0.0.1", 50012, str(tmp / "node1" / "certs" / "ca.crt"))
-        print("   ", prim)
-        if prim != "OK127.0.0.1:50012":
-            raise RuntimeError("unexpected PRIM: {}".format(prim))
+        # 4. PRIM should report one of the three nodes as primary. The
+        # configured primary is only bootstrap metadata: any node that wins
+        # the election is reported.
+        node_ports = {50012: 1, 50013: 2, 50014: 3}
 
-        # 5. Failover: kill primary, wait, check new primary
+        def node_ca(port):
+            return str(tmp / "node{}".format(node_ports[port]) / "certs" / "ca.crt")
+
+        print("== PRIM (initial) ==")
+        prim = _prim("127.0.0.1", 50012, node_ca(50012))
+        print("   ", prim)
+        if not prim.startswith("OK"):
+            raise RuntimeError("unexpected PRIM: {}".format(prim))
+        leader_port = int(prim.rsplit(":", 1)[1])
+        if leader_port not in node_ports:
+            raise RuntimeError("unexpected PRIM: {}".format(prim))
+        leader_index = node_ports[leader_port] - 1
+
+        # 5. Failover: kill the actual leader, wait, check a new primary.
         print("== failover ==")
-        procs[0].terminate()
-        procs[0].wait(timeout=10)
+        procs[leader_index].terminate()
+        procs[leader_index].wait(timeout=10)
         time.sleep(7)
         new_prim = None
-        for port, ca in ((50013, tmp / "node2" / "certs" / "ca.crt"),
-                         (50014, tmp / "node3" / "certs" / "ca.crt")):
+        for port in node_ports:
+            if port == leader_port:
+                continue
             try:
-                r = _prim("127.0.0.1", port, str(ca))
+                r = _prim("127.0.0.1", port, node_ca(port))
                 if r.startswith("OK"):
                     new_prim = r
                     break
             except Exception:
                 pass
         print("   new primary:", new_prim)
-        if new_prim is None or "50012" in (new_prim or ""):
+        if new_prim is None or str(leader_port) in new_prim:
             raise RuntimeError("failover did not elect a new primary: {}".format(new_prim))
 
-        # 6. Restart old primary, verify it rejoins (PRIM still points to new primary)
+        # 6. Restart the old leader, verify it rejoins (PRIM still points to
+        # the new primary).
         print("== rejoin ==")
+        old_node = node_ports[leader_port]
         p = subprocess.Popen(
             [PYTHON, str(ROOT / "serv_fich_multithread.py")],
-            cwd=str(tmp / "node1"),
-            env={**env, "CONFIG_FILE": str((tmp / "node1" / "config.toml").resolve()),
+            cwd=str(tmp / "node{}".format(old_node)),
+            env={**env, "CONFIG_FILE": str((tmp / "node{}".format(old_node) / "config.toml").resolve()),
                  "APP_PASSWORD_SAR": "demo-password", "APP_PASSWORD_SZA": "demo-password"},
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-        procs[0] = p
+        procs[leader_index] = p
         time.sleep(6)
-        # PRIM on new primary should still point to new primary
-        check = _prim("127.0.0.1", int(new_prim.split(":")[1]), str(tmp / "node2" / "certs" / "ca.crt"))
+        new_leader_port = int(new_prim.rsplit(":", 1)[1])
+        check = _prim("127.0.0.1", new_leader_port, node_ca(new_leader_port))
         print("   PRIM after rejoin:", check)
         if check != new_prim:
             raise RuntimeError("rejoin changed primary unexpectedly: {} vs {}".format(check, new_prim))

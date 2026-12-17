@@ -108,9 +108,11 @@ class NotificationTests(unittest.TestCase):
     def test_originator_is_excluded(self):
         uploader = self.login("alice", "password-alice")
         uploader.subscribe("same-client")
-        uploader.socket.settimeout(0.3)
 
         uploader.upload("alice", "a.txt", b"a", client_id="same-client")
+        # Only the notification read gets the short timeout: the upload
+        # itself must not race a 0.3 s socket timeout on slow runners.
+        uploader.socket.settimeout(0.3)
 
         with self.assertRaises(OSError):
             uploader.read_notification()
