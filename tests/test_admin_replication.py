@@ -87,6 +87,9 @@ class AdminReplicationTests(unittest.TestCase):
             target=self.primary.serve_forever, daemon=True
         ).start()
         self.addCleanup(self.primary.stop)
+        # A clustered primary has to win an election before it can mutate.
+        self.primary.cluster._start_election()
+        self.assertTrue(wait_until(lambda: self.primary.cluster.is_leader()))
         self.service = AdminService(self.primary)
 
     def test_admin_user_creation_is_replicated(self):

@@ -61,6 +61,8 @@ def generate_certificates(cert_dir: Path, hosts: list[str]) -> None:
         ["openssl", "genrsa", "-out", str(server_key), "2048"],
         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
+    # The private key must not be readable by other users.
+    server_key.chmod(0o600)
 
     alt_names = []
     for i, host in enumerate(hosts, start=1):
@@ -120,6 +122,11 @@ def _detect_host() -> str:
             return sock.getsockname()[0]
     except OSError:
         return "127.0.0.1"
+
+
+def _admin_url_host(admin_host: str, fallback: str) -> str:
+    """Host to show in admin URLs for a bind address (0.0.0.0 is not one)."""
+    return fallback if admin_host in ("", "0.0.0.0") else admin_host
 
 
 def _admin_password(provided: str | None) -> str:
@@ -232,7 +239,7 @@ def _write_single(root: Path, hosts: list[str], args) -> str:
         replication_port=replication_port,
         cluster_token=secrets.token_urlsafe(24),
         admin_enabled=True,
-        admin_host="0.0.0.0",
+        admin_host=args.admin_host,
         admin_port=admin_port,
         admin_addresses="{}@{}:{}".format(args.server_id, primary_host, admin_port),
         client_addresses="{}@{}:{}".format(args.server_id, primary_host, client_port),
@@ -324,6 +331,7 @@ def _write_cluster(root: Path, hosts: list[str], args) -> str:
             directory.mkdir(parents=True, exist_ok=True)
         for name in ("ca.crt", "server.crt", "server.key"):
             (cert_dir / name).write_bytes((shared_cert_dir / name).read_bytes())
+        (cert_dir / "server.key").chmod(0o600)
 
         # Every node takes the next three consecutive ports: client,
         # replication, admin. The same scheme is used on one machine and on
@@ -371,7 +379,7 @@ def _write_cluster(root: Path, hosts: list[str], args) -> str:
             replication_port=replication_port,
             cluster_token=cluster_token,
             admin_enabled=True,
-            admin_host="0.0.0.0",
+            admin_host=args.admin_host,
             admin_port=admin_port,
             admin_addresses=admin_addresses,
             allow_admin_failover=True,
@@ -456,7 +464,8 @@ def _write_cluster(root: Path, hosts: list[str], args) -> str:
             lines.append("")
         lines.append("Client (this machine):")
         lines.append("  ./cloudfs client --config cluster/server1/client.toml")
-        lines.append("  Panel: https://localhost:{}/".format(node_ports[0][2]))
+        lines.append("  Panel: https://{}:{}/".format(
+            _admin_url_host(args.admin_host, "localhost"), node_ports[0][2]))
     else:
         lines.append("Each node uses three consecutive ports (client, replication, admin);")
         lines.append("every following node takes the next three:")
@@ -489,7 +498,8 @@ def _write_cluster(root: Path, hosts: list[str], args) -> str:
         lines.append("")
         lines.append("Client (any machine):")
         lines.append("  ./cloudfs client --config cluster/serverN/client.toml")
-        lines.append("  Panel: https://{}:{}/".format(hosts[0], node_ports[0][2]))
+        lines.append("  Panel: https://{}:{}/".format(
+            _admin_url_host(args.admin_host, hosts[0]), node_ports[0][2]))
     readme.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     # Clean up shared cert staging? Keep it; it is small.
@@ -516,6 +526,10 @@ def main(argv=None) -> int:
                         help="Client port for a single-node setup (default: --base-port).")
     parser.add_argument("--replication-port", type=int, default=None, dest="replication_port",
                         help="Replication port for a single-node setup (default: --base-port + 1).")
+    parser.add_argument("--admin-host", default="127.0.0.1", dest="admin_host",
+                        help="Admin panel bind address (default: 127.0.0.1; "
+                             "use 0.0.0.0 for remote access and restrict it "
+                             "with a firewall).")
     parser.add_argument("--admin-port", type=int, default=None, dest="admin_port",
                         help="Admin port for a single-node setup (default: --base-port + 2).")
     parser.add_argument("--server-id", default="server1", dest="server_id")
@@ -606,7 +620,11 @@ def main(argv=None) -> int:
     print("  ./cloudfs server")
     print("")
     print("Open the admin panel:")
-    print("  https://{}:{}/".format(primary_host, admin_port))
+    print("  https://{}:{}/".format(
+        _admin_url_host(args.admin_host, primary_host), admin_port))
+    if args.admin_host not in ("0.0.0.0", ""):
+        print("  (bound to {}; use --admin-host 0.0.0.0 for remote access)"
+              .format(args.admin_host))
     print("")
     print("Start the desktop client (another terminal):")
     print("  ./cloudfs client")

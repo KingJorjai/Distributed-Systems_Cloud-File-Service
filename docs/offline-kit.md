@@ -9,8 +9,8 @@ server and desktop client. It needs no Internet and no Python installation.
 Download the ready-made offline kit for Ubuntu 22.04 (Linux x64) from the
 latest release:
 
-- [CloudFS-Offline-0.11.9-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.9/CloudFS-Offline-0.11.9-linux-x64.zip) (about 13.5 MB)
-- [SHA256SUMS](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.9/SHA256SUMS) — checksums for every asset in the release
+- [CloudFS-Offline-0.11.10-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.10/CloudFS-Offline-0.11.10-linux-x64.zip) (about 13.5 MB)
+- [SHA256SUMS](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.10/SHA256SUMS) — checksums for every asset in the release
 - [All releases](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases)
 
 Building from source is only needed if you want to change the kit; see below.
@@ -22,7 +22,7 @@ scripts/build_demo_bundles.sh
 scripts/build_offline_kit.sh
 ```
 
-The result is `demo/CloudFS-Offline-0.11.9-linux-x64.zip`.
+The result is `demo/CloudFS-Offline-0.11.10-linux-x64.zip`.
 
 ## What it contains
 
@@ -101,6 +101,10 @@ blocked (as the old 60000-range port is on the laboratory network), no node can
 become primary: all three stay in `candidate` and the admin panel reports that
 no primary is known. Do not move one port by editing a single field of
 `config.toml`; regenerate with `--base-port <n>` and redistribute the bundle.
+
+The admin panel is bound to `127.0.0.1` unless the bundle was generated with
+`--admin-host 0.0.0.0`; only then open the admin port between machines. Check a
+node before starting it with `./cloudfs doctor --config cluster/serverN/config.toml`.
 
 ## Cluster on one machine
 

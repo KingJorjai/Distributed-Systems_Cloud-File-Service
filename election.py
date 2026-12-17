@@ -87,13 +87,14 @@ class ClusterNode:
         return self.client_addresses.get(target)
 
     def start(self):
-        """Start the cluster monitor and elect the initial primary."""
+        """Start the cluster monitor and elect the initial primary.
+
+        A standalone primary may lead immediately. In a cluster, even the
+        configured primary has to win an election: assuming leadership at
+        startup ignores the quorum and can produce two leaders.
+        """
         self._log_token_fingerprint()
-        initialized = self.log.get_meta("initialized")
-        if self.config.role == "primary" and not initialized:
-            self.log.set_meta("initialized", "1")
-            self._become_leader()
-        elif not self.peers and self.config.role == "primary":
+        if not self.peers and self.config.role == "primary":
             self._become_leader()
         self._thread = threading.Thread(
             target=self._monitor, name="cluster-node", daemon=True
@@ -388,10 +389,10 @@ class ClusterNode:
                 return False
             if term > self.log.term():
                 self.log.advance_term(term)
-            if leader == self.config.server_id:
-                self._role = Role.Leader
-            else:
+            if leader != self.config.server_id:
                 self._role = Role.Follower
+            # A COORD naming this node as leader is not proof that it won
+            # an election; only a won election may promote a node.
             self.current_leader = leader
             if message.get("client_host") is not None:
                 self.client_addresses[leader] = (

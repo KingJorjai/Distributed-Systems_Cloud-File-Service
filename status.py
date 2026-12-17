@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import http.client
 import socket
+import sqlite3
 import ssl
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -50,6 +51,44 @@ def _resolve_config_path(config_path, kind):
     return candidate if candidate.is_file() else None
 
 
+def _parse_prim(response):
+    """Parse an ``OKhost:port`` PRIM response into an endpoint."""
+    if not response.startswith("OK"):
+        return None
+    host, _, port = response[2:].rpartition(":")
+    try:
+        return host, int(port)
+    except ValueError:
+        return None
+
+
+def _advertised_owner(server, endpoint):
+    """Return the server id that advertises ``endpoint``, if any."""
+    if endpoint is None:
+        return None
+    for peer in parse_peers(server.client_addresses):
+        if (peer.host, peer.port) == endpoint:
+            return peer.server_id
+    return None
+
+
+def _replication_state(config):
+    """Read the persisted election state of a node, if its DB exists."""
+    server = getattr(config, "server", config)
+    path = Path(server.files_path) / ".replication.sqlite3"
+    if not path.is_file():
+        return None
+    try:
+        connection = sqlite3.connect("file:{}?mode=ro".format(path), uri=True)
+        try:
+            rows = connection.execute("SELECT key, value FROM meta").fetchall()
+        finally:
+            connection.close()
+    except sqlite3.Error:
+        return None
+    return dict(rows)
+
+
 def _check_peer(server, peer):
     """Open a replication HELLO against one peer and return an error or None."""
     hello = {
@@ -82,17 +121,44 @@ def _check_peers(config):
     return list(zip(peers, errors))
 
 
+def _detected_configs():
+    """List configuration files found around the current directory."""
+    candidates = []
+    for pattern in (
+        "config/server.toml",
+        "config/client.toml",
+        "config.toml",
+        "cluster/*/config.toml",
+        "cluster/*/client.toml",
+    ):
+        candidates.extend(sorted(Path(".").glob(pattern)))
+    return candidates
+
+
 def run_status(config_path=None, kind="server") -> int:
     path = _resolve_config_path(config_path, kind)
     if path is None:
-        print(
-            "Config:    NOT FOUND. Pass the node configuration, for example:",
-            file=sys.stderr,
-        )
-        print(
-            "           ./cloudfs status --config cluster/server1/config.toml",
-            file=sys.stderr,
-        )
+        if config_path:
+            print(
+                "Config:    NOT FOUND: {} (current directory: {})".format(
+                    Path(config_path), Path.cwd()
+                ),
+                file=sys.stderr,
+            )
+        else:
+            print(
+                "Config:    NOT FOUND. Pass the node configuration, for example:",
+                file=sys.stderr,
+            )
+            print(
+                "           ./cloudfs status --config cluster/server1/config.toml",
+                file=sys.stderr,
+            )
+        detected = _detected_configs()
+        if detected:
+            print("Detected configurations:", file=sys.stderr)
+            for candidate in detected:
+                print("           {}".format(candidate), file=sys.stderr)
         return 2
     config = load_config(path, kind=kind)
     server = config.server
@@ -107,6 +173,7 @@ def run_status(config_path=None, kind="server") -> int:
     port = server.port or client.port
 
     # 1. PRIM over TLS.
+    prim_endpoint = None
     try:
         ctx = _tls_context(client.tls_ca_file or server.tls_ca_file)
         with socket.create_connection((host, port), timeout=5) as sock:
@@ -118,7 +185,9 @@ def run_status(config_path=None, kind="server") -> int:
                     if not chunk:
                         break
                     response += chunk
-        print("PRIM:      {}".format(response.decode("utf-8", "replace").strip()))
+        prim_text = response.decode("utf-8", "replace").strip()
+        prim_endpoint = _parse_prim(prim_text)
+        print("PRIM:      {} (advertised leader endpoint)".format(prim_text))
         if not response.startswith(b"OK"):
             # ER13 means this node does not know a primary: no leader exists.
             failures += 1
@@ -161,6 +230,39 @@ def run_status(config_path=None, kind="server") -> int:
                 else:
                     print("Peer:      {} FAILED ({})".format(label, error))
                     failures += 1
+
+    # 4. Persisted election state. The static role/primary in the config is
+    # bootstrap metadata; the election state is what the cluster follows.
+    if kind == "server":
+        state = _replication_state(config)
+        if state is not None:
+            leader_id = _advertised_owner(server, prim_endpoint)
+            effective = (
+                "leader"
+                if leader_id == server.server_id
+                else "follower" if leader_id else "unknown"
+            )
+            node_count = len(parse_peers(server.peers)) + 1
+            print(
+                "Role:      static={} effective={}".format(
+                    server.role, effective
+                )
+            )
+            print("Leader:    {}".format(leader_id or "-"))
+            print("Term:      {}".format(state.get("term", "?")))
+            print("Voted for: {}".format(state.get("voted_for") or "-"))
+            print(
+                "Quorum:    {} of {} node(s)".format(
+                    node_count // 2 + 1, node_count
+                )
+            )
+            print(
+                "Commit:    {} (last index {} term {})".format(
+                    state.get("commit_index", "?"),
+                    state.get("last_index", "?"),
+                    state.get("last_term", "?"),
+                )
+            )
 
     print("Server:    {}:{}".format(host, port))
     print("Admin:     {}:{}".format(_target(server.admin_host or client.server), server.admin_port))

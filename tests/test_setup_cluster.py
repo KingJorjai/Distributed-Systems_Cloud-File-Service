@@ -27,6 +27,7 @@ def cluster_args(**overrides):
         "port": None,
         "replication_port": None,
         "admin_port": None,
+        "admin_host": "127.0.0.1",
     }
     values.update(overrides)
     return argparse.Namespace(**values)
@@ -182,6 +183,41 @@ class ClusterSetupTests(unittest.TestCase):
 
             readme = (root / "cluster" / "README.txt").read_text(encoding="utf-8")
             self.assertIn("cluster/serverN/client.toml", readme)
+
+    def test_node_private_keys_are_owner_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _write_cluster(
+                root,
+                ["192.0.2.1", "192.0.2.2", "192.0.2.3"],
+                cluster_args(),
+            )
+
+            for index in (1, 2, 3):
+                key = root / "cluster" / "server{}".format(index) / "certs" / "server.key"
+                self.assertEqual(key.stat().st_mode & 0o777, 0o600)
+
+    def test_admin_binds_to_loopback_by_default(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _write_cluster(root, ["192.0.2.1", "192.0.2.2", "192.0.2.3"], cluster_args())
+
+            config = _read_toml(root / "cluster" / "server1" / "config.toml")["server"]
+            self.assertEqual(config["admin_host"], "127.0.0.1")
+
+    def test_admin_host_can_be_opened_explicitly(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _write_cluster(
+                root,
+                ["192.0.2.1", "192.0.2.2", "192.0.2.3"],
+                cluster_args(admin_host="0.0.0.0"),
+            )
+
+            config = _read_toml(root / "cluster" / "server1" / "config.toml")["server"]
+            self.assertEqual(config["admin_host"], "0.0.0.0")
+            readme = (root / "cluster" / "README.txt").read_text(encoding="utf-8")
+            self.assertIn("https://192.0.2.1:", readme)
 
     def test_all_nodes_share_one_cluster_token(self):
         with tempfile.TemporaryDirectory() as directory:

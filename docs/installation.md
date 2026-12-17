@@ -17,10 +17,10 @@ Read Path A first: it explains the concepts that Path C relies on.
 
 ## What you receive
 
-- [CloudFS-Offline-0.11.9-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.9/CloudFS-Offline-0.11.9-linux-x64.zip) -
+- [CloudFS-Offline-0.11.10-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.10/CloudFS-Offline-0.11.10-linux-x64.zip) -
   the offline kit: the single `cloudfs` executable (server, client, setup and
   status), the packaging tools and this guide. Used by both paths. Its SHA256 is
-  listed in [SHA256SUMS](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.9/SHA256SUMS)
+  listed in [SHA256SUMS](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.10/SHA256SUMS)
   (and in [offline-kit.md](offline-kit.md)).
 
 The single `cloudfs` executable runs as `cloudfs server`, `cloudfs client`
@@ -68,10 +68,10 @@ This path uses the offline kit. No root access, no systemd, no Internet.
 ## A.1 Extract
 
 Download the ZIP from the [latest release](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases)
-(direct link: [CloudFS-Offline-0.11.9-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.9/CloudFS-Offline-0.11.9-linux-x64.zip)), then:
+(direct link: [CloudFS-Offline-0.11.10-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.10/CloudFS-Offline-0.11.10-linux-x64.zip)), then:
 
 ```sh
-unzip CloudFS-Offline-0.11.9-linux-x64.zip -d ~
+unzip CloudFS-Offline-0.11.10-linux-x64.zip -d ~
 cd ~/CloudFS
 ```
 
@@ -101,7 +101,7 @@ afterwards.
 Expected output:
 
 ```text
-TLS server 0.11.9 listening on port 50000 (role primary).
+TLS server 0.11.10 listening on port 50000 (role primary).
 ```
 
 ![Server started](assets/lab/03-server-start.png)
@@ -188,7 +188,7 @@ as a seed.
 ## C.2 Generate the cluster bundle (once, on any machine)
 
 ```sh
-unzip -o CloudFS-Offline-0.11.9-linux-x64.zip -d ~
+unzip -o CloudFS-Offline-0.11.10-linux-x64.zip -d ~
 cd ~/CloudFS
 ./cloudfs setup --cluster 192.168.1.101,192.168.1.102,192.168.1.103
 ```
@@ -238,6 +238,10 @@ allows; the old replication port in the 60000 range is not reachable there.
 Without the replication port the nodes cannot vote: all of them stay in
 `candidate` and the admin panel shows no primary (and cannot create users).
 
+`setup` binds the admin panel to `127.0.0.1` by default, so the admin port only
+needs opening if you generate the bundle with `--admin-host 0.0.0.0`. Keep that
+exposure narrow (firewall or a management interface).
+
 !!! warning
     Do not move a single port by editing one field of `config.toml`. A port
     appears as the node's own listener (`port`/`replication_port`/`admin_port`)
@@ -266,9 +270,9 @@ cd ~/CloudFS
 Expected output:
 
 ```text
-TLS server 0.11.9 listening on port 50000 (role primary).
-TLS server 0.11.9 listening on port 50003 (role secondary).
-TLS server 0.11.9 listening on port 50006 (role secondary).
+TLS server 0.11.10 listening on port 50000 (role primary).
+TLS server 0.11.10 listening on port 50003 (role secondary).
+TLS server 0.11.10 listening on port 50006 (role secondary).
 ```
 
 ![Server 1 startup](assets/lab/08-server1.png)
@@ -337,7 +341,21 @@ Peer:      server3@192.168.1.103:50007 OK
 ```
 
 A `Peer: ... FAILED` line means the replication port is blocked or the
-`cluster_token` differs between the nodes.
+`cluster_token` differs between the nodes. The same output includes the
+effective role, leader, term, voted-for, quorum and commit index read from the
+node database; the static `role`/`primary` in `config.toml` is only bootstrap
+metadata, the election state is what the cluster follows.
+
+For a pre-flight check before starting a node (TLS files, key permissions, port
+availability, peers, PRIM coherence):
+
+```sh
+./cloudfs doctor --config cluster/server1/config.toml
+```
+
+If `--config` points to a file that does not exist, the server exits with
+`configuration file not found: <path> (current directory: <cwd>)` instead of
+silently starting with the defaults.
 
 !!! note
     The screenshots below come from a three-node rehearsal on one machine, so
@@ -518,4 +536,4 @@ See [Limitations](limitations.md) for the full list. In short:
 - Python 3.10 is end-of-life; this guide targets the Ubuntu 22.04
   demonstration environment.
 - The admin panel is HTTPS-only and uses the same server certificate.
-- Versioning is `0.11.9`; this is not a 1.0 release.
+- Versioning is `0.11.10`; this is not a 1.0 release.

@@ -204,6 +204,26 @@ class LoadConfigTests(unittest.TestCase):
     def test_default_config_path_is_under_user_config(self):
         self.assertTrue(str(default_config_path()).endswith("config.toml"))
 
+    def test_missing_explicit_config_raises(self):
+        with tempfile.TemporaryDirectory() as directory:
+            missing = Path(directory) / "missing.toml"
+            with patch.dict(os.environ, {}, clear=True):
+                with self.assertRaises(ConfigurationError) as raised:
+                    load_config(str(missing))
+
+        message = str(raised.exception)
+        self.assertIn(str(missing), message)
+        self.assertIn(str(Path.cwd()), message)
+
+    def test_missing_config_file_env_raises(self):
+        with tempfile.TemporaryDirectory() as directory:
+            missing = Path(directory) / "missing.toml"
+            with patch.dict(os.environ, {"CONFIG_FILE": str(missing)}, clear=True):
+                with self.assertRaises(ConfigurationError) as raised:
+                    load_config()
+
+        self.assertIn(str(missing), str(raised.exception))
+
     def test_rejects_invalid_registration_boolean(self):
         path = self.write_config('[server]\nregistration_enabled = "sometimes"\n')
 

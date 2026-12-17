@@ -6,7 +6,25 @@ import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+_FORMAT = "%(asctime)s %(levelname)s [%(node)s] %(name)s: %(message)s"
+
+
+class _NodeFilter(logging.Filter):
+    """Stamp every record with the node identity, once it is known."""
+
+    node = "-"
+
+    def filter(self, record):
+        record.node = self.node
+        return True
+
+
+_NODE_FILTER = _NodeFilter()
+
+
+def set_node(server_id):
+    """Name the node in every following log line of this process."""
+    _NODE_FILTER.node = server_id or "-"
 
 
 def _level():
@@ -32,12 +50,14 @@ def configure(component):
     root.setLevel(_level())
     stream = logging.StreamHandler(sys.stderr)
     stream.setFormatter(formatter)
+    stream.addFilter(_NODE_FILTER)
     root.addHandler(stream)
     try:
         file_handler = RotatingFileHandler(
             str(path), maxBytes=5 * 1024 * 1024, backupCount=3, encoding="utf-8"
         )
         file_handler.setFormatter(formatter)
+        file_handler.addFilter(_NODE_FILTER)
         root.addHandler(file_handler)
     except OSError:
         pass

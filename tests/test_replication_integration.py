@@ -84,6 +84,9 @@ class ReplicationIntegrationTests(unittest.TestCase):
         primary = self.start_runtime(
             self.make_config("server1", "primary", peers=peers)
         )
+        # A clustered primary has to win an election before it can mutate.
+        primary.cluster._start_election()
+        self.assertTrue(wait_until(lambda: primary.cluster.is_leader()))
         return primary, secondary2, secondary3
 
     def client_config(self, port):

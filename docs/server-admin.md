@@ -1,7 +1,9 @@
 # Server Administration
 
 The server exposes an HTTPS administration panel. It is disabled by default when
-running from source; the offline kit enables it on `0.0.0.0` during `setup`:
+running from source; the offline kit enables it during `setup`, bound to
+`127.0.0.1` by default. Use `setup ... --admin-host 0.0.0.0` (and restrict the
+port with a firewall) if the panel must be reachable from another machine:
 
 ```sh
 export SERVER_ADMIN_ENABLED=true

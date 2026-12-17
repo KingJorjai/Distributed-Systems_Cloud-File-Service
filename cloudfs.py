@@ -11,8 +11,17 @@ def _chdir_to_exe():
         os.chdir(Path(sys.executable).resolve().parent)
 
 
+def _resolve_config_path(value, cwd):
+    """Resolve --config against the caller's directory, before any chdir."""
+    path = Path(value).expanduser()
+    if not path.is_absolute():
+        path = Path(cwd) / path
+    return path.resolve()
+
+
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
+    original_cwd = Path.cwd()
 
     if args and args[0] == "--daemon":
         from client_daemon import main as daemon_main
@@ -35,9 +44,16 @@ def main(argv=None):
 
         return status_main(rest)
 
+    if command == "doctor":
+        from doctor import main as doctor_main
+
+        return doctor_main(rest)
+
     if command == "server":
-        _chdir_to_exe()
-        # Allow --config to be passed through to the server.
+        # Allow --config to be passed through to the server. Resolve it
+        # before _chdir_to_exe(): a frozen bundle changes the working
+        # directory, and a relative path must keep meaning what the caller
+        # typed, not what it becomes next to the executable.
         config_path = None
         filtered = []
         i = 0
@@ -49,7 +65,10 @@ def main(argv=None):
             filtered.append(rest[i])
             i += 1
         if config_path is not None:
-            os.environ["CONFIG_FILE"] = str(Path(config_path).resolve())
+            os.environ["CONFIG_FILE"] = str(
+                _resolve_config_path(config_path, original_cwd)
+            )
+        _chdir_to_exe()
         from serv_fich_multithread import main as server_main
 
         return server_main()
@@ -61,7 +80,7 @@ def main(argv=None):
         return client_main(rest)
 
     if command in {"-h", "--help"}:
-        print("Usage: cloudfs {setup|server|client|status} [options]")
+        print("Usage: cloudfs {setup|server|client|status|doctor} [options]")
         return 0
     if command == "--version":
         from version import __version__

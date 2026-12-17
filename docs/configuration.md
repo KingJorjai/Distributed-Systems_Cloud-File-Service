@@ -119,7 +119,12 @@ The defaults above apply when a value is absent from the configuration file.
 `cloudfs setup` writes explicit ports instead: every server takes three
 consecutive ports from `--base-port` (default 50000) — client, replication,
 admin — and the next node takes the next three, so generated ports stay inside
-50000-50100.
+50000-50100. `setup` also writes `admin_host`; it defaults to `127.0.0.1` and
+`--admin-host 0.0.0.0` exposes the panel.
+
+When a configuration file is requested explicitly (`--config` or
+`CONFIG_FILE`) and does not exist, loading fails with the path and the current
+directory instead of falling back to the defaults above.
 
 ### Replication example
 

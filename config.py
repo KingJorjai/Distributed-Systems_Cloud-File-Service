@@ -208,6 +208,7 @@ def _boolean(value, name: str) -> bool:
 
 def load_config(path: str | os.PathLike[str] | None = None, kind: str = "server") -> AppConfig:
     """Load configuration using environment variables as the highest override."""
+    explicit = path is not None or bool(os.environ.get("CONFIG_FILE"))
     if path is None:
         if kind == "client":
             config_path = discover_client_config_path()
@@ -217,6 +218,16 @@ def load_config(path: str | os.PathLike[str] | None = None, kind: str = "server"
         config_path = Path(path)
     if config_path is None:
         config_path = default_config_path()
+    config_path = Path(config_path)
+    if explicit and not config_path.is_file():
+        # An explicitly requested configuration must never fall back to
+        # the built-in defaults: that silently starts a node with the
+        # wrong identity (server1/primary) instead of failing.
+        raise ConfigurationError(
+            "configuration file not found: {} (current directory: {})".format(
+                config_path, Path.cwd()
+            )
+        )
     data = _read_toml(config_path)
     base_dir = config_path.parent if config_path is not None else Path.cwd()
 

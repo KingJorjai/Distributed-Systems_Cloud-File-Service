@@ -1,0 +1,66 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import cloudfs
+
+
+class ResolveConfigPathTests(unittest.TestCase):
+    def test_relative_path_uses_the_caller_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cwd = Path(directory)
+
+            self.assertEqual(
+                cloudfs._resolve_config_path("cluster/server2/config.toml", cwd),
+                (cwd / "cluster" / "server2" / "config.toml").resolve(),
+            )
+
+    def test_absolute_path_is_kept(self):
+        with tempfile.TemporaryDirectory() as directory:
+            absolute = Path(directory) / "config.toml"
+
+            self.assertEqual(
+                cloudfs._resolve_config_path(str(absolute), "/"),
+                absolute.resolve(),
+            )
+
+
+class MainConfigTests(unittest.TestCase):
+    def test_server_config_is_resolved_before_chdir(self):
+        with tempfile.TemporaryDirectory() as caller, tempfile.TemporaryDirectory() as exe:
+            original_cwd = Path.cwd()
+            captured = {}
+
+            def fake_chdir():
+                os.chdir(exe)
+
+            def fake_server_main():
+                captured["config_file"] = os.environ.get("CONFIG_FILE")
+                captured["cwd"] = Path.cwd()
+                return 0
+
+            try:
+                os.chdir(caller)
+                with patch.object(cloudfs, "_chdir_to_exe", side_effect=fake_chdir), \
+                        patch("serv_fich_multithread.main", side_effect=fake_server_main), \
+                        patch.dict(os.environ, {}, clear=False):
+                    os.environ.pop("CONFIG_FILE", None)
+                    code = cloudfs.main(
+                        ["server", "--config", "cluster/server2/config.toml"]
+                    )
+            finally:
+                os.chdir(original_cwd)
+                os.environ.pop("CONFIG_FILE", None)
+
+            self.assertEqual(code, 0)
+            self.assertEqual(
+                captured["config_file"],
+                str((Path(caller) / "cluster" / "server2" / "config.toml").resolve()),
+            )
+            self.assertEqual(captured["cwd"], Path(exe).resolve())
+
+
+if __name__ == "__main__":
+    unittest.main()

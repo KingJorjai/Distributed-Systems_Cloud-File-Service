@@ -10,6 +10,28 @@ All notable changes are recorded here. The project uses `MAJOR.MINOR.PATCH`:
 Build metadata is kept outside Git tags, for example
 `cloud-file-service-...-v0.11.3-build.42.zip`.
 
+## [0.11.10] - 2026-12-17
+
+- `--config` is resolved against the caller's directory before a frozen
+  bundle changes the working directory, so `cd cluster/server2 && ../../cloudfs
+  server --config config.toml` can no longer load `server1` by default.
+- An explicitly requested configuration file that does not exist now raises a
+  clear error with the path and current directory; it never falls back to the
+  built-in defaults. The server logs the effective config, `server_id` and
+  `role` at startup, and every log line carries the node id.
+- Election safety: a clustered primary must win an election instead of assuming
+  leadership at startup, and a `COORD` message can no longer promote a node to
+  leader. A single node cannot win a two-node election.
+- `setup` writes `server.key` with mode `0600` and binds the admin panel to
+  `127.0.0.1` by default; `--admin-host 0.0.0.0` exposes it explicitly.
+- `cloudfs status` adds effective role, leader, term, voted-for, quorum and
+  commit index from the node database, labels `PRIM` as the advertised leader
+  endpoint, and lists detected configurations when none is given.
+- New `cloudfs doctor` command: checks TLS files, private-key mode, port
+  availability, peer reachability, token fingerprint, PRIM and election state.
+- The server warns when the configured `server_id` advertises an address that
+  does not belong to the local host (wrong node config on this machine).
+
 ## [0.11.9] - 2026-12-17
 
 - Cluster setup now writes `cluster/serverN/client.toml` for every node, with

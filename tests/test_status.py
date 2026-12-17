@@ -6,8 +6,15 @@ import unittest
 from pathlib import Path
 
 from config import ServerConfig
-from replication import parse_peers
-from status import _check_peer, _resolve_config_path, run_status
+from replication import ReplicationLog, parse_peers
+from status import (
+    _advertised_owner,
+    _check_peer,
+    _parse_prim,
+    _replication_state,
+    _resolve_config_path,
+    run_status,
+)
 
 
 def free_port():
@@ -29,7 +36,8 @@ class StatusTests(unittest.TestCase):
 
         self.assertEqual(code, 2)
         self.assertIn("NOT FOUND", stderr.getvalue())
-        self.assertIn("--config", stderr.getvalue())
+        self.assertIn(str(missing), stderr.getvalue())
+        self.assertIn(str(Path.cwd()), stderr.getvalue())
         self.assertNotIn("Errno 2", stdout.getvalue())
 
     def test_unreachable_replication_peer_is_reported(self):
@@ -52,6 +60,46 @@ class StatusTests(unittest.TestCase):
             path.write_text("[server]\n", encoding="utf-8")
 
             self.assertEqual(_resolve_config_path(str(path), "server"), path)
+
+    def test_parse_prim_response(self):
+        self.assertEqual(_parse_prim("OK127.0.0.1:50000"), ("127.0.0.1", 50000))
+        self.assertIsNone(_parse_prim("ER13no primary"))
+        self.assertIsNone(_parse_prim("OKwithout-port"))
+
+    def test_advertised_owner_maps_endpoint_to_server_id(self):
+        config = ServerConfig(
+            client_addresses=(
+                "server1@10.0.0.1:50000,server2@10.0.0.2:50003"
+            )
+        )
+
+        self.assertEqual(
+            _advertised_owner(config, ("10.0.0.2", 50003)), "server2"
+        )
+        self.assertIsNone(_advertised_owner(config, ("10.0.0.9", 50000)))
+        self.assertIsNone(_advertised_owner(config, None))
+
+    def test_replication_state_reads_the_node_database(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = ReplicationLog(Path(directory) / ".replication.sqlite3")
+            try:
+                log.advance_term(7)
+                log.set_voted_for("server2")
+                log.set_meta("commit_index", "4")
+            finally:
+                log.close()
+            config = ServerConfig(files_path=directory)
+
+            state = _replication_state(config)
+            self.assertEqual(state["term"], "7")
+            self.assertEqual(state["voted_for"], "server2")
+            self.assertEqual(state["commit_index"], "4")
+
+    def test_replication_state_without_database_is_none(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertIsNone(
+                _replication_state(ServerConfig(files_path=directory))
+            )
 
     def test_resolve_config_path_returns_none_for_missing_file(self):
         with tempfile.TemporaryDirectory() as directory:

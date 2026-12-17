@@ -96,9 +96,31 @@ class ClusterNodeTests(unittest.TestCase):
         self.assertEqual(self.log.term(), 5)
         self.assertEqual(node.client_endpoint(), ("host2", 50012))
 
-    def test_leader_steps_down_without_quorum(self):
+    def test_primary_with_peers_does_not_assume_leadership(self):
         node = self.make_node(peers="server2@127.0.0.1:1")
         node.start()
+        self.addCleanup(node.stop)
+
+        self.assertEqual(node.role, Role.Follower)
+
+    def test_single_node_cannot_win_a_two_node_election(self):
+        node = self.make_node(role="secondary", peers="server2@127.0.0.1:1")
+
+        node._start_election()
+
+        self.assertEqual(node.role, Role.Follower)
+
+    def test_coord_cannot_promote_itself(self):
+        node = self.make_node(role="secondary")
+
+        node.handle_coord({"term": 3, "leader": "server1"})
+
+        self.assertEqual(node.role, Role.Follower)
+        self.assertEqual(node.client_endpoint(), ("host1", 50012))
+
+    def test_leader_steps_down_without_quorum(self):
+        node = self.make_node(peers="server2@127.0.0.1:1")
+        node._become_leader()
         self.addCleanup(node.stop)
         self.assertEqual(node.role, Role.Leader)
 
