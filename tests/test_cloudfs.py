@@ -71,7 +71,10 @@ class MainConfigTests(unittest.TestCase):
             stderr = io.StringIO()
             try:
                 os.chdir(directory)
-                with contextlib.redirect_stderr(stderr):
+                # No file handlers: an open log file cannot be removed on
+                # Windows and this test is about the error message.
+                with patch("serv_fich_multithread.configure", return_value=None), \
+                        contextlib.redirect_stderr(stderr):
                     code = cloudfs.main(["server", "--config", str(missing)])
             finally:
                 os.chdir(original_cwd)
