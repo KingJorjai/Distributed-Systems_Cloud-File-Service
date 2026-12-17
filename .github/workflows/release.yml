@@ -323,5 +323,9 @@ jobs:
       - name: Upload checksums
         run: gh release upload "$RELEASE_TAG" release-assets/SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
 
-      - name: Mark the release as stable
-        run: gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --prerelease=false
+      - name: Mark the release as stable and latest
+        # Editing a pre-release to stable does not move GitHub's "Latest"
+        # marker, so set it explicitly.
+        run: >
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY"
+          --prerelease=false --latest
