@@ -119,6 +119,13 @@ class FailoverTests(unittest.TestCase):
                 ),
             )
         )
+        # Any node can win the election; retry until server1 is the leader so
+        # the client below talks to the primary.
+        for _ in range(5):
+            primary.cluster._start_election()
+            if wait_until(lambda: primary.cluster.is_leader(), timeout=5):
+                break
+        self.assertTrue(primary.cluster.is_leader())
         return primary, secondary2, secondary3
 
     def client_config(self):
