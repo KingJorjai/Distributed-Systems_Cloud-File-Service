@@ -296,17 +296,23 @@ Relative paths are resolved against the directory that contains `config.toml`
 Copy `certs/ca.crt` from any node into the client's `certs/` folder. The
 kit's `certs/` directory is empty by default.
 
+If the kit was generated with `setup --cluster`, every node directory already
+contains a ready-to-use `client.toml` that trusts its own `certs/ca.crt`.
+In that case you can skip creating the file above and start the GUI with
+`./cloudfs client --config cluster/serverN/client.toml`.
+
 ![Client configuration](assets/lab/11-client-config.png)
 
 ## C.6 Start the clients
 
 ```sh
 cd ~/CloudFS
-./cloudfs client
+./cloudfs client --config cluster/serverN/client.toml
 ```
 
-Log in as `alice` or `bob` (create them from the admin panel first) or
-register a new account.
+Use the `client.toml` generated inside the node directory you copied; it
+points at the CA bundled with that node. Log in as `alice` or `bob` (create
+them from the admin panel first) or register a new account.
 
 ![Client login](assets/lab/12-client-connect.png)
 

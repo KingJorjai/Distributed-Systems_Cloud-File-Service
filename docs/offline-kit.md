@@ -72,9 +72,17 @@ Then start the server and the client:
 
 Copy each `cluster/serverN` directory to its machine and run
 `./cloudfs server --config serverN/config.toml`. Each target machine also
-needs the `cloudfs` binary and `_internal/`; the client needs its own copy
-of the kit plus `certs/ca.crt` (see [Installation](installation.md),
-Path C, steps C.3-C.6).
+needs the `cloudfs` binary and `_internal/`.
+
+`setup --cluster` also writes `cluster/serverN/client.toml` with
+`tls_ca_file = "certs/ca.crt"` resolved inside that node directory, so the
+client on any machine can trust the private CA without editing anything:
+
+```sh
+./cloudfs client --config cluster/serverN/client.toml
+```
+
+See [Installation](installation.md), Path C, steps C.3-C.6.
 
 Every server takes three consecutive ports (client, replication, admin) and
 each following node takes the next three, all inside 50000-50100. With the

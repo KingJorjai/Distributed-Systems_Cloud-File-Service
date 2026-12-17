@@ -6,7 +6,7 @@ from pathlib import Path
 
 import trustme
 
-from client_session import ClientSession, SyncError
+from client_session import ClientSession, SyncError, TlsConfigurationError
 from client_state import ClientState
 from config import ClientConfig, ServerConfig
 from file_store import FileStore
@@ -169,6 +169,24 @@ class ClientSessionTests(unittest.TestCase):
         self.assertTrue(
             wait_until(lambda: self.store.stat("alice", "a.txt") is not None)
         )
+
+    def test_missing_ca_reports_an_actionable_error(self):
+        config = ClientConfig(
+            server="localhost",
+            port=self.runtime.port,
+            local_path=str(self.client_root),
+            tls_ca_file="",
+            tls_server_name="localhost",
+            state_dir=str(self.base / "state-no-ca"),
+        )
+        session = ClientSession(config)
+
+        with self.assertRaises(TlsConfigurationError) as raised:
+            session.connect()
+
+        message = str(raised.exception)
+        self.assertIn("tls_ca_file", message)
+        self.assertIn("TLS CA", message)
 
 
 if __name__ == "__main__":

@@ -133,7 +133,7 @@ class GuiApp:
         advanced_fields = [
             ("Port", self.port_var, None),
             ("Local folder", self.folder_var, "folder"),
-            ("TLS CA (optional)", self.ca_var, "file"),
+            ("TLS CA", self.ca_var, "file"),
         ]
 
         row = 1

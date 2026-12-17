@@ -418,6 +418,21 @@ def _write_cluster(root: Path, hosts: list[str], args) -> str:
     config_dir.mkdir(parents=True, exist_ok=True)
     save_client_config(config_dir / "client.toml", client_config)
 
+    # A per-node client config makes every copied node directory usable on its
+    # own: the relative CA path resolves against the node's config file, so a
+    # machine that only receives cluster/serverN still trusts the cluster CA.
+    node_client_config = ClientConfig(
+        server=client_config.server,
+        port=client_config.port,
+        local_path="client_files",
+        tls_ca_file="certs/ca.crt",
+        tls_server_name="",
+        state_dir="state",
+        peers=peer_list_client,
+    )
+    for _, _, node_dir, *_ in node_dirs:
+        save_client_config(node_dir / "client.toml", node_client_config)
+
     # Per-node README.
     readme = cluster_dir / "README.txt"
     lines = [
@@ -440,7 +455,7 @@ def _write_cluster(root: Path, hosts: list[str], args) -> str:
                 node_dir.relative_to(root)))
             lines.append("")
         lines.append("Client (this machine):")
-        lines.append("  ./cloudfs client")
+        lines.append("  ./cloudfs client --config cluster/server1/client.toml")
         lines.append("  Panel: https://localhost:{}/".format(node_ports[0][2]))
     else:
         lines.append("Each node uses three consecutive ports (client, replication, admin);")
@@ -473,7 +488,7 @@ def _write_cluster(root: Path, hosts: list[str], args) -> str:
         lines.append("  ./cloudfs server --config cluster/serverN/config.toml")
         lines.append("")
         lines.append("Client (any machine):")
-        lines.append("  ./cloudfs client")
+        lines.append("  ./cloudfs client --config cluster/serverN/client.toml")
         lines.append("  Panel: https://{}:{}/".format(hosts[0], node_ports[0][2]))
     readme.write_text("\n".join(lines) + "\n", encoding="utf-8")
 

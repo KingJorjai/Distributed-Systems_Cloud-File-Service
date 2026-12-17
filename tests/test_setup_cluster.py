@@ -157,6 +157,32 @@ class ClusterSetupTests(unittest.TestCase):
                 "192.0.2.1:50000,192.0.2.2:50003,192.0.2.3:50006",
             )
 
+    def test_each_node_gets_a_client_config_that_trusts_its_ca(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _write_cluster(
+                root,
+                ["192.0.2.1", "192.0.2.2", "192.0.2.3"],
+                cluster_args(),
+            )
+
+            for index in (1, 2, 3):
+                node_dir = root / "cluster" / "server{}".format(index)
+                client = _read_toml(node_dir / "client.toml")["client"]
+                self.assertEqual(client["server"], "192.0.2.1")
+                self.assertEqual(client["port"], 50030)
+                self.assertEqual(client["tls_ca_file"], "certs/ca.crt")
+                self.assertEqual(client["local_path"], "client_files")
+                self.assertEqual(client["state_dir"], "state")
+                self.assertEqual(
+                    client["peers"],
+                    "192.0.2.1:50030,192.0.2.2:50033,192.0.2.3:50036",
+                )
+                self.assertTrue((node_dir / "certs" / "ca.crt").is_file())
+
+            readme = (root / "cluster" / "README.txt").read_text(encoding="utf-8")
+            self.assertIn("cluster/serverN/client.toml", readme)
+
     def test_all_nodes_share_one_cluster_token(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

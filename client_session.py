@@ -23,6 +23,10 @@ class NoServerError(Exception):
     """Raised when none of the configured client endpoints is reachable."""
 
 
+class TlsConfigurationError(NoServerError):
+    """Raised when the server certificate cannot be verified by the client."""
+
+
 @dataclass(frozen=True)
 class Endpoint:
     host: str
@@ -101,7 +105,17 @@ class ClientSession:
         raw = socket.create_connection((endpoint.host, endpoint.port), timeout=10)
         server_name = self.config.tls_server_name or endpoint.host
         context = client_context(self.config.tls_ca_file)
-        self.socket = context.wrap_socket(raw, server_hostname=server_name)
+        try:
+            self.socket = context.wrap_socket(raw, server_hostname=server_name)
+        except ssl.SSLCertVerificationError as error:
+            raw.close()
+            raise TlsConfigurationError(
+                "TLS certificate verification failed for {}:{}. The server "
+                "uses a private CA: set [client] tls_ca_file to the cluster "
+                "ca.crt (GUI field 'TLS CA') and retry.".format(
+                    endpoint.host, endpoint.port
+                )
+            ) from error
         self.reader = szasar.SocketReader(self.socket)
         self.current_endpoint = endpoint
 
