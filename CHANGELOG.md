@@ -10,6 +10,21 @@ All notable changes are recorded here. The project uses `MAJOR.MINOR.PATCH`:
 Build metadata is kept outside Git tags, for example
 `cloud-file-service-...-v0.11.3-build.42.zip`.
 
+## [0.11.9] - 2026-12-17
+
+- Cluster setup now writes `cluster/serverN/client.toml` for every node, with
+  `tls_ca_file = "certs/ca.crt"` resolved inside that node directory, the same
+  peer list as the server and portable `client_files`/`state` paths. A machine
+  that only receives `cluster/serverN` can start the client with
+  `./cloudfs client --config cluster/serverN/client.toml` and trust the private
+  cluster CA without editing anything. The generated README uses that command.
+- TLS certificate verification failures now raise `TlsConfigurationError` with
+  an actionable message: it names the endpoint and says to set `tls_ca_file`
+  (GUI field `TLS CA`) to the cluster `ca.crt`.
+- The GUI label is `TLS CA` instead of `TLS CA (optional)`.
+- Installation and offline-kit docs describe the per-node client config, and
+  two regression tests cover the generated files and the TLS error.
+
 ## [0.11.8] - 2026-12-11
 
 - `cloudfs setup` now allocates ports in blocks of three consecutive ports per
