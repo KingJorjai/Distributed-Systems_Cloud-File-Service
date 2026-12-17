@@ -19,6 +19,22 @@ def _resolve_config_path(value, cwd):
     return path.resolve()
 
 
+def _resolve_config_argument(arguments, cwd):
+    """Return arguments with a relative --config resolved against cwd."""
+    resolved = []
+    i = 0
+    while i < len(arguments):
+        if arguments[i] == "--config" and i + 1 < len(arguments):
+            resolved.extend(
+                ["--config", str(_resolve_config_path(arguments[i + 1], cwd))]
+            )
+            i += 2
+            continue
+        resolved.append(arguments[i])
+        i += 1
+    return resolved
+
+
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     original_cwd = Path.cwd()
@@ -79,6 +95,9 @@ def main(argv=None):
             return 2
 
     if command == "client":
+        # Same rule as the server: --config means what the caller typed,
+        # not what it becomes next to the executable.
+        rest = _resolve_config_argument(rest, original_cwd)
         _chdir_to_exe()
         from gui_fich import main as client_main
 

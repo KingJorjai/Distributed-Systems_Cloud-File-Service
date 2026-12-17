@@ -10,6 +10,18 @@ All notable changes are recorded here. The project uses `MAJOR.MINOR.PATCH`:
 Build metadata is kept outside Git tags, for example
 `cloud-file-service-...-v0.11.3-build.42.zip`.
 
+## [0.11.12] - 2026-12-17
+
+- The desktop client now starts its synchronization daemon from the
+  executable's directory instead of `_internal/`, and passes it an absolute
+  `--config` path. A relative path was resolved against the bundle internals,
+  so the daemon could not write its log there or load the node configuration;
+  the GUI reported "The synchronization daemon did not start." and the client
+  could silently fall back to `localhost` defaults.
+- `cloudfs client --config` resolves the path before the bundle changes the
+  working directory, matching `cloudfs server`.
+- Two regression tests cover the argument resolution and the daemon launch.
+
 ## [0.11.11] - 2026-12-17
 
 - `cloudfs server --config <missing>` now prints

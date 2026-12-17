@@ -16,10 +16,10 @@ Read Path A first: Path C assumes its concepts.
 
 ## What you receive
 
-- [CloudFS-Offline-0.11.11-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.11/CloudFS-Offline-0.11.11-linux-x64.zip):
+- [CloudFS-Offline-0.11.12-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.12/CloudFS-Offline-0.11.12-linux-x64.zip):
   the offline kit. It contains the single `cloudfs` executable (server, client,
   setup, status and doctor), the packaging tools and this guide. Its SHA256 is
-  listed in [SHA256SUMS](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.11/SHA256SUMS).
+  listed in [SHA256SUMS](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.12/SHA256SUMS).
 
 The same executable runs as `cloudfs server`, `cloudfs client` (the desktop
 GUI), `cloudfs setup`, `cloudfs status` and `cloudfs doctor`.
@@ -71,10 +71,10 @@ No root access, no systemd, no Internet.
 ## A.1 Extract
 
 Download the ZIP from the [latest release](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases)
-(direct link: [CloudFS-Offline-0.11.11-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.11/CloudFS-Offline-0.11.11-linux-x64.zip)), then:
+(direct link: [CloudFS-Offline-0.11.12-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.12/CloudFS-Offline-0.11.12-linux-x64.zip)), then:
 
 ```sh
-unzip CloudFS-Offline-0.11.11-linux-x64.zip -d ~
+unzip CloudFS-Offline-0.11.12-linux-x64.zip -d ~
 cd ~/CloudFS
 ```
 
@@ -108,7 +108,7 @@ Expected output (the node id now appears in every log line):
 
 ```text
 INFO [server1] server: effective config: .../config/server.toml server_id=server1 role=primary
-INFO [server1] server: TLS server 0.11.11 listening on port 50000 (role primary).
+INFO [server1] server: TLS server 0.11.12 listening on port 50000 (role primary).
 ```
 
 ![Server started](assets/lab/03-server-start.png)
@@ -206,7 +206,7 @@ each following node takes the next three, all inside the laboratory range
 ## C.2 Generate the cluster bundle (once, on any machine)
 
 ```sh
-unzip -o CloudFS-Offline-0.11.11-linux-x64.zip -d ~
+unzip -o CloudFS-Offline-0.11.12-linux-x64.zip -d ~
 cd ~/CloudFS
 ./cloudfs setup --cluster 192.168.1.101,192.168.1.102,192.168.1.103
 ```

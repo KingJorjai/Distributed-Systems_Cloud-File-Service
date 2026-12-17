@@ -4,7 +4,7 @@ The project uses Semantic Versioning with a deliberate `0.x.y` phase.
 
 ## Rules
 
-- `MAJOR.MINOR.PATCH` is the Git tag format: `v0.11.11`.
+- `MAJOR.MINOR.PATCH` is the Git tag format: `v0.11.12`.
 - `MINOR` increments for each completed milestone or grouped feature set.
 - `PATCH` increments for fixes and maintenance without a milestone.
 - `1.0.0` is reserved for the final validated delivery. It is not used while
@@ -41,6 +41,7 @@ The project uses Semantic Versioning with a deliberate `0.x.y` phase.
 | `v0.11.9` | Cluster client CA trust and actionable TLS errors |
 | `v0.11.10` | Config resolution, election safety, admin defaults, `doctor` and richer `status` |
 | `v0.11.11` | Clean missing-config error and status defaults after multi-VM testing |
+| `v0.11.12` | Desktop client daemon startup in frozen bundles |
 
 `v1.0.0` will be created only after the final manual GUI/tray validation and
 the final report review.
@@ -57,7 +58,7 @@ mkdocs build --strict
 Publish only the current tag:
 
 ```sh
-git push origin v0.11.11
+git push origin v0.11.12
 ```
 
 Do not use `git push --tags` with the historical milestone tags. The release

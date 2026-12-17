@@ -9,8 +9,8 @@ server and desktop client. It needs no Internet and no Python installation.
 Download the ready-made offline kit for Ubuntu 22.04 (Linux x64) from the
 latest release:
 
-- [CloudFS-Offline-0.11.11-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.11/CloudFS-Offline-0.11.11-linux-x64.zip) (about 13.5 MB)
-- [SHA256SUMS](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.11/SHA256SUMS) — checksums for every asset in the release
+- [CloudFS-Offline-0.11.12-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.12/CloudFS-Offline-0.11.12-linux-x64.zip) (about 13.5 MB)
+- [SHA256SUMS](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.12/SHA256SUMS) — checksums for every asset in the release
 - [All releases](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases)
 
 Building from source is only needed if you want to change the kit; see below.
@@ -22,7 +22,7 @@ scripts/build_demo_bundles.sh
 scripts/build_offline_kit.sh
 ```
 
-The result is `demo/CloudFS-Offline-0.11.11-linux-x64.zip`.
+The result is `demo/CloudFS-Offline-0.11.12-linux-x64.zip`.
 
 ## What it contains
 

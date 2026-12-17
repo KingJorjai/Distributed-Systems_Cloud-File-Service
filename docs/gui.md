@@ -18,7 +18,7 @@ flowchart LR
 Download the self-contained release bundle for Windows x64 or Linux x64 and
 extract it. No Python installation is required. On Linux the simplest option
 is the offline kit:
-[CloudFS-Offline-0.11.11-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.11/CloudFS-Offline-0.11.11-linux-x64.zip).
+[CloudFS-Offline-0.11.12-linux-x64.zip](https://github.com/KingJorjai/Distributed-Systems_Cloud-File-Service/releases/download/v0.11.12/CloudFS-Offline-0.11.12-linux-x64.zip).
 
 - Windows: run `cloud-file-client-gui.exe`. SmartScreen may warn because the
   bundle is not code-signed.

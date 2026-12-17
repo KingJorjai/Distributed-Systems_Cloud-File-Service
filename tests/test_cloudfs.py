@@ -29,6 +29,29 @@ class ResolveConfigPathTests(unittest.TestCase):
             )
 
 
+class ResolveConfigArgumentTests(unittest.TestCase):
+    def test_relative_config_is_resolved_and_other_arguments_kept(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cwd = Path(directory)
+
+            self.assertEqual(
+                cloudfs._resolve_config_argument(
+                    ["--config", "node/client.toml", "--debug"], cwd
+                ),
+                [
+                    "--config",
+                    str((cwd / "node" / "client.toml").resolve()),
+                    "--debug",
+                ],
+            )
+
+    def test_arguments_without_config_are_unchanged(self):
+        self.assertEqual(
+            cloudfs._resolve_config_argument(["one", "two"], "/tmp"),
+            ["one", "two"],
+        )
+
+
 class MainConfigTests(unittest.TestCase):
     def test_server_config_is_resolved_before_chdir(self):
         with tempfile.TemporaryDirectory() as caller, tempfile.TemporaryDirectory() as exe:
@@ -62,6 +85,41 @@ class MainConfigTests(unittest.TestCase):
                 str((Path(caller) / "cluster" / "server2" / "config.toml").resolve()),
             )
             self.assertEqual(Path(captured["cwd"]).resolve(), Path(exe).resolve())
+
+    def test_client_config_is_resolved_before_chdir(self):
+        with tempfile.TemporaryDirectory() as caller, tempfile.TemporaryDirectory() as exe:
+            original_cwd = Path.cwd()
+            captured = {}
+
+            def fake_chdir():
+                os.chdir(exe)
+
+            def fake_client_main(arguments):
+                captured["arguments"] = list(arguments)
+                return 0
+
+            try:
+                os.chdir(caller)
+                with patch.object(cloudfs, "_chdir_to_exe", side_effect=fake_chdir), \
+                        patch("gui_fich.main", side_effect=fake_client_main):
+                    code = cloudfs.main(
+                        ["client", "--config", "cluster/server1/client.toml"]
+                    )
+            finally:
+                os.chdir(original_cwd)
+
+            self.assertEqual(code, 0)
+            self.assertEqual(
+                captured["arguments"],
+                [
+                    "--config",
+                    str(
+                        (
+                            Path(caller) / "cluster" / "server1" / "client.toml"
+                        ).resolve()
+                    ),
+                ],
+            )
 
     def test_missing_server_config_reports_a_clean_error(self):
         with tempfile.TemporaryDirectory() as directory:
