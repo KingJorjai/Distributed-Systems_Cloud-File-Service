@@ -69,9 +69,14 @@ def main(argv=None):
                 _resolve_config_path(config_path, original_cwd)
             )
         _chdir_to_exe()
+        from config import ConfigurationError
         from serv_fich_multithread import main as server_main
 
-        return server_main()
+        try:
+            return server_main()
+        except ConfigurationError as error:
+            print("error: {}".format(error), file=sys.stderr)
+            return 2
 
     if command == "client":
         _chdir_to_exe()

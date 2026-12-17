@@ -10,6 +10,14 @@ All notable changes are recorded here. The project uses `MAJOR.MINOR.PATCH`:
 Build metadata is kept outside Git tags, for example
 `cloud-file-service-...-v0.11.3-build.42.zip`.
 
+## [0.11.11] - 2026-12-17
+
+- `cloudfs server --config <missing>` now prints
+  `error: configuration file not found: <path> (current directory: <cwd>)` and
+  exits with code 2 instead of a PyInstaller traceback. The fallback to
+  defaults was already removed in 0.11.10.
+- `cloudfs status` shows `0` for a missing last index/term instead of `?`.
+
 ## [0.11.10] - 2026-12-17
 
 - `--config` is resolved against the caller's directory before a frozen

@@ -1,3 +1,5 @@
+import contextlib
+import io
 import os
 import tempfile
 import unittest
@@ -60,6 +62,27 @@ class MainConfigTests(unittest.TestCase):
                 str((Path(caller) / "cluster" / "server2" / "config.toml").resolve()),
             )
             self.assertEqual(Path(captured["cwd"]).resolve(), Path(exe).resolve())
+
+    def test_missing_server_config_reports_a_clean_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            original_cwd = Path.cwd()
+            missing = Path(directory) / "missing.toml"
+            previous = os.environ.pop("CONFIG_FILE", None)
+            stderr = io.StringIO()
+            try:
+                os.chdir(directory)
+                with contextlib.redirect_stderr(stderr):
+                    code = cloudfs.main(["server", "--config", str(missing)])
+            finally:
+                os.chdir(original_cwd)
+                os.environ.pop("CONFIG_FILE", None)
+                if previous is not None:
+                    os.environ["CONFIG_FILE"] = previous
+
+        self.assertEqual(code, 2)
+        self.assertIn("configuration file not found", stderr.getvalue())
+        self.assertIn(str(missing), stderr.getvalue())
+        self.assertNotIn("Traceback", stderr.getvalue())
 
 
 if __name__ == "__main__":

@@ -261,9 +261,9 @@ def run_status(config_path=None, kind="server") -> int:
             )
             print(
                 "Commit:    {} (last index {} term {})".format(
-                    state.get("commit_index", "?"),
-                    state.get("last_index", "?"),
-                    state.get("last_term", "?"),
+                    state.get("commit_index", "0"),
+                    state.get("last_index", "0"),
+                    state.get("last_term", "0"),
                 )
             )
 
