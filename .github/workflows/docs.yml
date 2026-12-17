@@ -17,6 +17,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -39,7 +40,13 @@ jobs:
         run: mkdocs build --strict
 
       - name: Install PDF browser
-        run: sudo apt-get update && sudo apt-get install --yes chromium
+        # Ubuntu 24.04 ships chromium as a snap; installing it on the runner
+        # can hang for hours. The official Chrome .deb installs in under a
+        # minute and provides google-chrome-stable.
+        run: |
+          sudo apt-get update
+          wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+          sudo apt-get install --yes ./google-chrome-stable_current_amd64.deb
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
