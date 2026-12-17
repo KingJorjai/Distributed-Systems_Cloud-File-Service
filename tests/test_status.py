@@ -61,6 +61,21 @@ class StatusTests(unittest.TestCase):
 
             self.assertEqual(_resolve_config_path(str(path), "server"), path)
 
+    def test_client_kind_uses_the_client_port_and_skips_the_panel(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "client.toml"
+            path.write_text(
+                '[client]\nserver = "127.0.0.1"\nport = 51234\n',
+                encoding="utf-8",
+            )
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                run_status(str(path), kind="client")
+
+        text = stdout.getvalue()
+        self.assertIn("Server:    127.0.0.1:51234", text)
+        self.assertNotIn("Panel:", text)
+
     def test_parse_prim_response(self):
         self.assertEqual(_parse_prim("OK127.0.0.1:50000"), ("127.0.0.1", 50000))
         self.assertIsNone(_parse_prim("ER13no primary"))

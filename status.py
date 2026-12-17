@@ -170,7 +170,9 @@ def run_status(config_path=None, kind="server") -> int:
         print("Token:     {}".format(_token_fingerprint(server.cluster_token)))
 
     host = _target(client.server or server.host)
-    port = server.port or client.port
+    # A client config has no usable [server] section: its port is the
+    # client port, and the admin panel does not exist on client machines.
+    port = client.port if kind == "client" else server.port
 
     # 1. PRIM over TLS.
     prim_endpoint = None
@@ -195,24 +197,25 @@ def run_status(config_path=None, kind="server") -> int:
         print("PRIM:      FAILED ({})".format(error))
         failures += 1
 
-    # 2. Admin panel.
-    try:
-        ctx = _tls_context(client.tls_ca_file or server.tls_ca_file)
-        conn = http.client.HTTPSConnection(
-            _target(server.admin_host or client.server),
-            server.admin_port,
-            context=ctx,
-            timeout=5,
-        )
-        conn.request("GET", "/")
-        reply = conn.getresponse()
-        print("Panel:     HTTP {} {}".format(reply.status, reply.reason))
-        conn.close()
-        if reply.status >= 400 and reply.status != 303:
+    # 2. Admin panel (it only exists on server machines).
+    if kind == "server":
+        try:
+            ctx = _tls_context(client.tls_ca_file or server.tls_ca_file)
+            conn = http.client.HTTPSConnection(
+                _target(server.admin_host or client.server),
+                server.admin_port,
+                context=ctx,
+                timeout=5,
+            )
+            conn.request("GET", "/")
+            reply = conn.getresponse()
+            print("Panel:     HTTP {} {}".format(reply.status, reply.reason))
+            conn.close()
+            if reply.status >= 400 and reply.status != 303:
+                failures += 1
+        except Exception as error:
+            print("Panel:     FAILED ({})".format(error))
             failures += 1
-    except Exception as error:
-        print("Panel:     FAILED ({})".format(error))
-        failures += 1
 
     # 3. Replication peers. A cluster cannot elect a primary when the
     # replication port is unreachable, so report each peer explicitly.
