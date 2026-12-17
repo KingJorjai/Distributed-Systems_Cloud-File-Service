@@ -20,9 +20,24 @@ concurrency:
 
 env:
   RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  GH_TOKEN: ${{ github.token }}
 
 jobs:
+  create-release:
+    name: Create pre-release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create the GitHub Release as a pre-release
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists; keeping its current state."
+          else
+            gh release create "$RELEASE_TAG" --generate-notes --prerelease \
+              --title "$RELEASE_TAG"
+          fi
+
   build-windows:
+    needs: create-release
     name: Build ${{ matrix.component }} (windows-x64)
     runs-on: windows-latest
     strategy:
@@ -71,15 +86,20 @@ jobs:
           target="release-assets/cloud-file-service-${{ matrix.component }}-windows-x64-${RELEASE_TAG}-build.${GITHUB_RUN_NUMBER}.zip"
           cp "$source" "$target"
 
-      - name: Upload bundle
-        uses: actions/upload-artifact@v4
-        with:
-          name: bundle-${{ matrix.component }}-windows-x64
-          path: release-assets/*
-          if-no-files-found: error
+      - name: Smoke test the bundle
+        if: matrix.component != 'client-gui'
+        shell: bash
+        run: >
+          release/${{ matrix.component }}-windows-x64/cloud-file-${{ matrix.component }}/cloud-file-${{ matrix.component }}.exe
+          --version
+
+      - name: Publish bundle to the release
+        shell: bash
+        run: gh release upload "$RELEASE_TAG" release-assets/* --clobber
 
   build-linux:
     name: Build Linux bundles (ubuntu 22.04)
+    needs: create-release
     runs-on: ubuntu-latest
     container: ubuntu:22.04
     steps:
@@ -150,15 +170,12 @@ jobs:
             cp "$source" "$target"
           done
 
-      - name: Upload bundles
-        uses: actions/upload-artifact@v4
-        with:
-          name: bundle-linux-x64
-          path: release-assets/*
-          if-no-files-found: error
+      - name: Publish bundles to the release
+        run: gh release upload "$RELEASE_TAG" release-assets/* --clobber
 
   kit:
     name: Build offline kit (linux-x64)
+    needs: create-release
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -238,53 +255,47 @@ jobs:
             kill $SRV 2>/dev/null
           '
 
-      - name: Upload offline kit
-        uses: actions/upload-artifact@v4
-        with:
-          name: kit-offline
-          path: demo/CloudFS-Offline-*-linux-x64.zip
-          if-no-files-found: error
+      - name: Publish offline kit to the release
+        run: gh release upload "$RELEASE_TAG" demo/CloudFS-Offline-*-linux-x64.zip --clobber
 
-  publish:
-    name: Publish GitHub Release
-    needs: [build-windows, build-linux, kit]
+  compose:
+    name: Build Compose package
+    needs: create-release
     runs-on: ubuntu-latest
-    env:
-      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
 
-      - name: Download bundles
-        uses: actions/download-artifact@v4
-        with:
-          path: release-assets
-          pattern: bundle-*
-          merge-multiple: true
-
-      - name: Download offline kit
-        uses: actions/download-artifact@v4
-        with:
-          name: kit-offline
-          path: release-assets
-
       - name: Build Compose package
         run: |
           mkdir compose-package
           cp compose.yaml compose.registry.yaml .env.example config.toml.example compose-package/
           cp docs/docker.md compose-package/README-docker.md
-          zip -r "release-assets/compose-${RELEASE_TAG}-build.${GITHUB_RUN_NUMBER}.zip" compose-package
+          zip -r "compose-${RELEASE_TAG}-build.${GITHUB_RUN_NUMBER}.zip" compose-package
+
+      - name: Publish Compose package to the release
+        run: gh release upload "$RELEASE_TAG" compose-*.zip --clobber
+
+  finalize:
+    name: Finalize GitHub Release
+    needs: [build-windows, build-linux, kit, compose]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download published assets
+        run: |
+          mkdir release-assets
+          gh release download "$RELEASE_TAG" -D release-assets --clobber
 
       - name: Generate checksums
         working-directory: release-assets
-        run: sha256sum ./* > SHA256SUMS
-
-      - name: Publish release assets
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$RELEASE_TAG" >/dev/null 2>&1 || \
-            gh release create "$RELEASE_TAG" --generate-notes
-          gh release upload "$RELEASE_TAG" release-assets/* --clobber
+          rm -f SHA256SUMS
+          sha256sum ./* > SHA256SUMS
+
+      - name: Upload checksums
+        run: gh release upload "$RELEASE_TAG" release-assets/SHA256SUMS --clobber
+
+      - name: Mark the release as stable
+        run: gh release edit "$RELEASE_TAG" --prerelease=false
