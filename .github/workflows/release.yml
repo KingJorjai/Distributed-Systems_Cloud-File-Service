@@ -29,11 +29,11 @@ jobs:
     steps:
       - name: Create the GitHub Release as a pre-release
         run: |
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $RELEASE_TAG already exists; keeping its current state."
           else
-            gh release create "$RELEASE_TAG" --generate-notes --prerelease \
-              --title "$RELEASE_TAG"
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --generate-notes --prerelease --title "$RELEASE_TAG"
           fi
 
   build-windows:
@@ -286,7 +286,8 @@ jobs:
       - name: Download published assets
         run: |
           mkdir release-assets
-          gh release download "$RELEASE_TAG" -D release-assets --clobber
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            -D release-assets --clobber
 
       - name: Generate checksums
         working-directory: release-assets
@@ -295,7 +296,7 @@ jobs:
           sha256sum ./* > SHA256SUMS
 
       - name: Upload checksums
-        run: gh release upload "$RELEASE_TAG" release-assets/SHA256SUMS --clobber
+        run: gh release upload "$RELEASE_TAG" release-assets/SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Mark the release as stable
-        run: gh release edit "$RELEASE_TAG" --prerelease=false
+        run: gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --prerelease=false
