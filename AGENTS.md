@@ -25,6 +25,7 @@ Entrypoints:
 - `tls.py` — strict server/client TLS contexts.
 
 Additional modules:
+- `doctor.py` - pre-flight checks (TLS files, key mode, ports, peers, PRIM, election state).
 - `app_logging.py` — logging configuration and default log paths.
 - `autostart.py` — desktop autostart helpers.
 - `cloudfs.py` — unified offline entrypoint for server and desktop client.
